@@ -512,7 +512,7 @@ const function step(self: Self, now: number): boolean
 			continue
 		end
 
-		if (transition(self, goTo.target, goTo.data, now)) then
+		if transition(self, goTo.target, goTo.data, now) then
 			return true
 		end
 	end
