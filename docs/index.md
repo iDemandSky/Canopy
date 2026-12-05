@@ -3,10 +3,6 @@
 layout: home
 
 hero:
-  image:
-    light: /logo-light.svg
-    dark: /logo-dark.svg
-    alt: SuperState
   name: SuperState
   text: A hierarchical state machine for Roblox.
   tagline: Nested states, timed states, and events that pass outwards from the innermost state.

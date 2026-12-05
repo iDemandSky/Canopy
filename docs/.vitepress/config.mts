@@ -5,10 +5,8 @@ export default defineConfig({
   title: "SuperState",
   description: "A hierarchical state machine for Roblox (Luau).",
   base: '/SuperState/',
-  head: [['link', { rel: 'icon', type: 'image/svg+xml', href: '/SuperState/favicon.svg' }]],
   themeConfig: {
     // https://vitepress.dev/reference/default-theme-config
-    logo: { light: '/logo-light.svg', dark: '/logo-dark.svg' },
     nav: [
       { text: 'Home', link: '/' },
       { text: 'About', link: '/introduction/about' },

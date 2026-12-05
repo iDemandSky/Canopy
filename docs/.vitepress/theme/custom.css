@@ -5,7 +5,7 @@
   margin-top: 6px;
 }
 
-/* Palette taken from the logo, kept muted. Change the logo files with it. */
+/* A muted violet palette. */
 :root {
   --vp-c-bg: #f6f5fb;
   --vp-c-bg-alt: #eceaf6;
