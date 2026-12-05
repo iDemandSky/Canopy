@@ -136,6 +136,8 @@ export type MachineOptions<Context, Name, Data, Record = nil> = {
 	maxMoves: number?,
 	--- Where the entries of recorded states go, made by `history`.
 	history: History<Name, Record>?,
+	--- How fast durations run: 2 halves them, 0.5 doubles them. 1 by default.
+	timeScale: number?,
 }
 
 --- One machine, made from a tree with `new`.
@@ -147,7 +149,16 @@ export type Machine<Context, Event, Name, Data, Record = nil> = {
 	send: (self: Machine<Context, Event, Name, Data, Record>, event: Event, data: Data?, at: number?) -> boolean,
 	--- Moves to `target` at once. Returns `false` for a state the tree does not have.
 	goTo: (self: Machine<Context, Event, Name, Data, Record>, target: Name, data: Data?, at: number?) -> boolean,
+	--- Freezes every duration and skips `process` until `resume`. Events and goTos still work.
+	pause: (self: Machine<Context, Event, Name, Data, Record>, at: number?) -> (),
+	--- Unfreezes the durations, pushing each end back by the time it was paused.
+	resume: (self: Machine<Context, Event, Name, Data, Record>, at: number?) -> (),
+	isPaused: (self: Machine<Context, Event, Name, Data, Record>) -> boolean,
+	--- Changes how fast durations run from `at` on, stretching or shrinking the time each state has left. More than 0.
+	setTimeScale: (self: Machine<Context, Event, Name, Data, Record>, scale: number, at: number?) -> (),
+	getTimeScale: (self: Machine<Context, Event, Name, Data, Record>) -> number,
 	--- Leaves every state, innermost first, and stops the machine for good.
+
 	stop: (self: Machine<Context, Event, Name, Data, Record>) -> (),
 	--- Whether the machine is in `name`, or in a state inside it.
 	isIn: (self: Machine<Context, Event, Name, Data, Record>, name: Name) -> boolean,

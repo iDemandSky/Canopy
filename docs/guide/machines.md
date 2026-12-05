@@ -126,6 +126,64 @@ machine:stop(): ()
 Leaves every state, innermost first, running `onEnd` and `onExit` for each, and stops the machine for good. A stopped
 machine ignores `send`, `goTo` and `process`. Call it when the owner is removed.
 
+## Pausing and slowing
+
+Hitstop, stuns and slow motion change how fast a machine's [timed states](/guide/states#timed-states) run, without
+changing the clock passed to `process`. `run.startedAt` and `run.endsAt` stay in that clock: pausing or scaling moves
+`run.endsAt` so that the time each state has left is kept, or stretched.
+
+Only durations are affected. [Cooldowns](/guide/states#cooldowns) and the times recorded in the
+[history](/guide/history) run in real time.
+
+### pause <Badge type="tip" text="Added in 0.1.0" />
+
+```luau
+machine:pause(at: number?): ()
+```
+
+Freezes every duration at `at`, the last process time by default. While paused, [`process`](#process) does nothing: no
+time-ups and no `onProcess`. Events and `goTo` still move the machine, and a state entered while paused starts its
+duration when the machine resumes. Pausing a paused machine does nothing.
+
+### resume <Badge type="tip" text="Added in 0.1.0" />
+
+```luau
+machine:resume(at: number?): ()
+```
+
+Unfreezes the durations at `at`, pushing the end of each back by the time it spent paused. An end that had already
+passed before the pause stays where it is, so the next `process` runs its time-up.
+
+### isPaused <Badge type="tip" text="Added in 0.1.0" />
+
+```luau
+machine:isPaused(): boolean
+```
+
+Returns whether [`pause`](#pause) was called without a [`resume`](#resume) since.
+
+### setTimeScale <Badge type="tip" text="Added in 0.1.0" />
+
+```luau
+machine:setTimeScale(scale: number, at: number?): ()
+```
+
+Changes how fast durations run from `at` on. `2` makes them run twice as fast and `0.5` half as fast. The time each
+timed state has left is stretched or shrunk to match, and every duration rolled after is divided by `scale`. Set it on
+a paused machine to change the time left that `resume` will start from.
+
+| | Cause | Message |
+| --- | --- | --- |
+| <Badge type="danger" text="Error" /> | `scale` is not more than 0, or is `math.huge` | `SuperState: the time scale must be more than 0.` |
+
+### getTimeScale <Badge type="tip" text="Added in 0.1.0" />
+
+```luau
+machine:getTimeScale(): number
+```
+
+Returns the time scale, `1` unless changed.
+
 ## Reading the machine
 
 ### isIn <Badge type="tip" text="Added in 0.1.0" />
@@ -236,6 +294,7 @@ type MachineOptions<Context, Name, Data, Record = nil> = {
 	random: Random?,
 	maxMoves: number?,
 	history: History<Name, Record>?,
+	timeScale: number?,
 }
 ```
 
@@ -246,6 +305,8 @@ type MachineOptions<Context, Name, Data, Record = nil> = {
 | `random` | `Random?` | `math.random` | Rolls `{ min, max }` durations. Pass a seeded `Random` for repeatable runs. |
 | `maxMoves` | `number?` | `16` | How many moves one `process` may make, so states that send each other back and forth cannot hang. |
 | `history` | [`History`](/guide/history)`?` | `nil` | Where the entries of recorded states go. Without one, nothing is recorded. |
+| `timeScale` | `number?` | `1` | How fast durations run. See [Pausing and slowing](#pausing-and-slowing). |
+
 
 ### Hooks <Badge type="tip" text="Added in 0.1.0" />
 

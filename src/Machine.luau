@@ -50,6 +50,10 @@ type Fields = {
 	cooldownEndOf: { [string]: number }?,
 	-- The child each `remember` state was last in. Made by the first child left.
 	rememberedOf: { [string]: string }?,
+	-- When `pause` was called, `nil` while running.
+	pausedAt: number?,
+	-- How fast durations run, `nil` for 1.
+	timeScale: number?,
 }
 
 type Self = typeof(setmetatable({}::Fields, Machine))
@@ -88,7 +92,9 @@ const function enter(self: Self, name: string, data: any, at: number)
 		data = data,
 		memory = if state.memory then state.memory(self.context, data) else nil,
 		startedAt = at,
-		endsAt = if state.duration ~= nil then at + Tree.rollDuration(state.duration, self.random) else math.huge,
+		endsAt = if state.duration ~= nil then at
+				+ Tree.rollDuration(state.duration, self.random) / (self.timeScale or 1)
+			else math.huge,
 		isTimeUp = false,
 	}
 
@@ -416,6 +422,14 @@ const function refresh(self: Self)
 	local nextEndsAt = math.huge
 	local isPolling = false
 
+	if self.pausedAt then
+		self.nextEndsAt = nextEndsAt
+		self.isPolling = isPolling
+		self.isStale = false
+
+		return
+	end
+
 	for _, run in self.runs do
 		const isWaiting = not run.isTimeUp and run.endsAt < nextEndsAt
 
@@ -440,6 +454,36 @@ const function settle(self: Self)
 	if self.isStale then
 		refresh(self)
 	end
+end
+
+const function isValidScale(scale: any): boolean
+	if type(scale) ~= "number" then
+		return false
+	end
+
+	const isPositive = scale > 0
+	const isFinite = scale < math.huge
+
+	return isPositive and isFinite
+end
+
+-- Where a run's timer stands: frozen where the pause began (or where the run began, if later) while paused, else at `at`.
+const function timerPoint(self: Self, run: Run, at: number): number
+	const pausedAt = self.pausedAt
+
+	if not pausedAt then
+		return at
+	end
+
+	return math.max(pausedAt, run.startedAt)
+end
+
+-- Whether `run` is waiting on a finite duration that has not come up.
+
+const function isTimed(run: Run): boolean
+	const isFinite = run.endsAt < math.huge
+
+	return isFinite and not run.isTimeUp
 end
 
 --- A started machine in the tree's `initial` state and its initial children.
@@ -489,6 +533,14 @@ function Machine.new(
 		fields.entryOf = {}
 	end
 
+	if given.timeScale ~= nil and given.timeScale ~= 1 then
+		if not isValidScale(given.timeScale) then
+			error("SuperState.new: 'timeScale' must be more than 0.", 3)
+		end
+
+		fields.timeScale = given.timeScale
+	end
+
 	const self: Self = setmetatable(fields, Machine)
 
 	self.isBusy = true
@@ -515,6 +567,10 @@ function Machine.process(self: Self, now: number): boolean
 	end
 
 	self.time = now
+
+	if self.pausedAt then
+		return false
+	end
 
 	const isIdle = not self.isPolling and now < self.nextEndsAt
 
@@ -658,6 +714,69 @@ function Machine.resetCooldown(self: Self, name: any?)
 	else
 		cooldownEndOf[name] = nil
 	end
+end
+
+function Machine.pause(self: Self, at: number?)
+	if self.pausedAt or self.hasStopped then
+		return
+	end
+
+	self.pausedAt = at or self.time
+	refresh(self)
+end
+
+function Machine.resume(self: Self, at: number?)
+	const pausedAt = self.pausedAt
+
+	if not pausedAt then
+		return
+	end
+
+	const time = at or self.time
+
+	for _, run in self.runs do
+		const point = timerPoint(self, run, time)
+		const isWaiting = isTimed(run)
+		const isAhead = run.endsAt > point
+
+		if isWaiting and isAhead then
+			run.endsAt += time - point
+		end
+	end
+
+	self.pausedAt = nil
+	self.time = math.max(self.time, time)
+	refresh(self)
+end
+
+function Machine.isPaused(self: Self): boolean
+	return self.pausedAt ~= nil
+end
+
+function Machine.setTimeScale(self: Self, scale: number, at: number?)
+	if not isValidScale(scale) then
+		error("SuperState: the time scale must be more than 0.", 2)
+	end
+
+	const previous = self.timeScale or 1
+	const time = at or self.time
+
+	for _, run in self.runs do
+		const point = timerPoint(self, run, time)
+		const isWaiting = isTimed(run)
+		const isAhead = run.endsAt > point
+
+		if isWaiting and isAhead then
+			run.endsAt = point + (run.endsAt - point) * previous / scale
+		end
+	end
+
+	self.timeScale = if scale == 1 then nil else scale
+	refresh(self)
+end
+
+function Machine.getTimeScale(self: Self): number
+	return self.timeScale or 1
 end
 
 function Machine.forget(self: Self, name: any?)

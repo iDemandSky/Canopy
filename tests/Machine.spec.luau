@@ -291,4 +291,142 @@ describe(
 	end
 )
 
+-- A hit that lasts one second, then recovers.
+const function hitTree()
+	return S.tree({
+		initial = "hit",
+		states = {
+			hit = S.state({
+				duration = 1,
+				onTimeUp = "recovered",
+			}),
+			recovered = S.state({}),
+		},
+	})
+end
+
+describe(
+	"pause",
+	function()
+		it(
+			"freezes durations and pushes them back on resume",
+			function()
+				const machine = S.new(hitTree(), {})
+
+				machine:pause(0.5)
+				expect(machine:isPaused()).toBe(true)
+				expect(machine:process(5)).toBe(false)
+				expect(machine:isIn("hit")).toBe(true)
+
+				machine:resume(2)
+				expect(machine:isPaused()).toBe(false)
+				expect((machine:getRun("hit") :: any).endsAt).toBe(2.5)
+				expect(machine:process(2.4)).toBe(false)
+				expect(machine:process(2.5)).toBe(true)
+				expect(machine:isIn("recovered")).toBe(true)
+			end
+		)
+
+		it(
+			"starts a state entered while paused when resumed",
+			function()
+				const machine = S.new(hitTree(), {})
+
+				machine:goTo("recovered", nil, 0)
+				machine:pause(0)
+				machine:goTo("hit", nil, 3)
+				machine:resume(4)
+				expect((machine:getRun("hit") :: any).endsAt).toBe(5)
+			end
+		)
+
+		it(
+			"still takes events while paused",
+			function()
+				const machine = S.new(hitTree(), {})
+
+				machine:pause(0)
+				expect(machine:goTo("recovered")).toBe(true)
+			end
+		)
+
+		it(
+			"leaves an end that passed before the pause",
+			function()
+				const machine = S.new(hitTree(), {})
+
+				machine:pause(3)
+				machine:resume(10)
+				expect((machine:getRun("hit") :: any).endsAt).toBe(1)
+				expect(machine:process(10)).toBe(true)
+			end
+		)
+	end
+)
+
+describe(
+	"timeScale",
+	function()
+		it(
+			"divides new durations by the scale",
+			function()
+				const machine = S.new(
+					hitTree(),
+					{},
+					{
+						timeScale = 2,
+					}
+				)
+
+				expect((machine:getRun("hit") :: any).endsAt).toBe(0.5)
+				expect(machine:getTimeScale()).toBe(2)
+			end
+		)
+
+		it(
+			"stretches the time left when the scale changes",
+			function()
+				const machine = S.new(hitTree(), {})
+
+				machine:setTimeScale(0.5, 0.5)
+				expect((machine:getRun("hit") :: any).endsAt).toBe(1.5)
+				expect(machine:process(1.4)).toBe(false)
+				expect(machine:process(1.5)).toBe(true)
+			end
+		)
+
+		it(
+			"scales the frozen time left while paused",
+			function()
+				const machine = S.new(hitTree(), {})
+
+				machine:pause(0.5)
+				machine:setTimeScale(2, 3)
+				machine:resume(4)
+				expect((machine:getRun("hit") :: any).endsAt).toBe(4.25)
+			end
+		)
+
+		it(
+			"errors on a scale of 0 or less",
+			function()
+				const machine = S.new(hitTree(), {})
+
+				expect(function()
+					machine:setTimeScale(0)
+				end).toThrow("more than 0")
+				expect(function()
+					S.new(
+						hitTree(),
+						{},
+						{
+							timeScale = -1,
+						}
+					)
+				end).toThrow("'timeScale' must be more than 0")
+			end
+		)
+	end
+)
+
 return nil
