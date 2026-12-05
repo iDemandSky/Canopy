@@ -33,6 +33,7 @@ export default defineConfig({
           { text: 'Trees', link: '/guide/trees' },
           { text: 'History', link: '/guide/history' },
           { text: 'Groups', link: '/guide/groups' },
+          { text: 'Performance', link: '/guide/performance' },
           { text: 'Typing', link: '/guide/typing' }
         ]
       },
