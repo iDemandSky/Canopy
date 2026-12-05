@@ -6,7 +6,8 @@ description: An enemy that idles, chases and attacks its target, and is stunned 
 # Enemy AI
 
 An enemy idles until it spots a target, then fights: it chases until it is close, and attacks until it has swung three
-times. A hit stuns it for one to two seconds, wherever it was. Every enemy shares one tree and has its own machine.
+times. A hit stuns it for one to two seconds, unless it is chasing, when the hit only staggers it. Every enemy shares one tree and has its own machine,
+and one [group](/guide/groups) processes them all.
 
 ::: code-group
 
@@ -60,6 +61,14 @@ const tree = S.tree({
 					onProcess = function(context)
 						return if distanceTo(context) <= ATTACK_RANGE then S.goTo("attacking") else nil
 					end,
+					on = {
+						-- A hit while chasing only staggers it: the hit stops here, so `fighting` does not stun it.
+						hit = function(context)
+							context.model:SetAttribute("Staggered", true)
+
+							return S.stay()
+						end,
+					},
 				}),
 				attacking = S.withMemory(function()
 					return {
@@ -103,9 +112,12 @@ return {
 :::
 
 `attacking` counts its swings in its own memory, so each time it is entered the count starts at zero again, with no
-reset code. `fighting` clears the target when the enemy leaves it, whether it lost the target or was stunned.
+reset code. `fighting` clears the target when the enemy leaves it, whether it lost the target or was stunned. A hit
+reaches `chasing` first: it returns [`S.stay()`](/guide/setup#stay), so the hit is taken there and `fighting` never
+stuns a chasing enemy.
 
-Process every enemy from one loop, and pass one seeded `Random` so the stun lengths can be replayed:
+Add every enemy to one group, and pass one seeded `Random` so the stun lengths can be replayed. An enemy standing idle
+costs the group nothing per frame; only the enemies with `onProcess` or a duration that ended run:
 
 ::: code-group
 
@@ -113,29 +125,31 @@ Process every enemy from one loop, and pass one seeded `Random` so the stun leng
 const RunService = game:GetService("RunService")
 const ServerStorage = game:GetService("ServerStorage")
 
-const SuperState = require("@SuperState")
 const EnemyStates = require(ServerStorage.EnemyStates)
 
 const S = EnemyStates.S
 const random = Random.new(42)
-const machines: { [Model]: SuperState.Machine<EnemyStates.Context, EnemyStates.Event, EnemyStates.Name, Model> } = {}
+const enemies = S.group()
 
 const function spawnEnemy(model: Model)
-	machines[model] = S.new(EnemyStates.tree, {
+	const machine = S.new(EnemyStates.tree, {
 		model = model,
 		target = nil,
 	}, {
 		at = os.clock(),
 		random = random,
+		-- Keeps the last 20 events, to read with getTrace when an enemy acts strangely.
+		trace = 20,
 	})
+
+	enemies:add(machine)
+	model.Destroying:Once(function()
+		machine:stop()
+	end)
 end
 
 RunService.Heartbeat:Connect(function()
-	const now = os.clock()
-
-	for _, machine in machines do
-		machine:process(now)
-	end
+	enemies:process(os.clock())
 end)
 ```
 

@@ -120,3 +120,17 @@ machine:send("skillEnded", nil, os.clock())
 ```
 
 :::
+
+A skill pressed while the last one is still running finds no handler in `usingSkill`, so it is lost. To keep a fast
+player's combo, send skills with a [buffer](/guide/machines#buffering-input): the press waits until `skillEnded` moves
+the machine back to `free`, then `free` takes it.
+
+::: code-group
+
+```luau [ServerScriptService/Skills.server.luau]
+machine:send("skillUsed", "kick", os.clock(), {
+	buffer = 0.3,
+})
+```
+
+:::

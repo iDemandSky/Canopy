@@ -55,6 +55,21 @@ end
 
 :::
 
+## Ask what a state allows with tags
+
+Rather than listing the states where something is allowed, give those states a [tag](/guide/states#tags). A state's
+tag holds for every state inside it, and adding a new state needs no change to the code that asks.
+
+::: code-group
+
+```luau [ReplicatedStorage/CanJump.luau]
+return function(machine): boolean
+	return machine:hasTag("canJump")
+end
+```
+
+:::
+
 ## Pass data into a state
 
 The data of `send` or `goTo` reaches every state the move enters, as `run.data`. A memory factory gets it too, so a
@@ -95,6 +110,69 @@ const machine = S.new(CharacterStates.tree, context, {
 ```
 
 :::
+
+## Send the state to a player who joins late
+
+`onChanged` only tells clients about the moves after they joined. Send a joining player a
+[snapshot](/guide/machines#snapshots) instead, and make a machine there with `restore`: it is in the same states, with
+the same time left on each duration and timeline.
+
+::: code-group
+
+```luau [ServerScriptService/Characters.server.luau]
+Players.PlayerAdded:Connect(function(player)
+	StateRemote:FireClient(player, machine:getSnapshot())
+end)
+```
+
+```luau [StarterPlayerScripts/Characters.client.luau]
+StateRemote.OnClientEvent:Connect(function(snapshot)
+	machine = S.restore(CharacterStates.tree, context, snapshot)
+end)
+```
+
+:::
+
+## Pause with the game
+
+Pause a machine to freeze its durations and timelines, such as during a cutscene, and slow it for slow motion.
+[Pausing and slowing](/guide/machines#pausing-and-slowing) moves each end time, so nothing ends early or late.
+
+::: code-group
+
+```luau [ServerScriptService/Cutscene.server.luau]
+machine:pause(os.clock())
+playCutscene()
+machine:resume(os.clock())
+
+machine:setTimeScale(0.25) -- Slow motion
+```
+
+:::
+
+## Find out why a machine moved
+
+Keep a [trace](/guide/machines#tracing) of the last events, and print it when something looks wrong. Each entry says
+which state took the event, and whether the machine moved.
+
+::: code-group
+
+```luau [ServerScriptService/Debug.server.luau]
+const machine = S.new(tree, context, {
+	trace = 10,
+})
+
+for _, entry in machine:getTrace() do
+	print(entry.event, entry.handledBy, entry.hasMoved)
+end
+```
+
+:::
+
+## Run two concerns at once
+
+A character that can move and attack at the same time needs a state for every pair in one tree. Split them into
+[parallel regions](/guide/parallel) instead, one tree each, sharing one context.
 
 ## Stop a machine with its owner
 
