@@ -136,6 +136,34 @@ history:endsWith(records: { Record }): boolean
 Returns whether the newest records equal `records`, in order, compared with `==`. A history with fewer entries than
 `records` returns `false`.
 
+### getDuration <Badge type="tip" text="Added in 0.1.0" />
+
+```luau
+history:getDuration(count: number?, now: number?): number
+```
+
+Returns how long the last `count` entries, or all of them, took: from when the oldest was entered to when the newest
+was left. While the machine is still in the newest, it counts up to `now`, or ends where the newest started when `now`
+is not given. An empty history returns `0`. Gaps between the entries, spent in states that are not recorded, are part
+of the time.
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `count` | `number?` | How many of the newest entries to measure. All of them by default, and all of them when `count` is larger than the history. |
+| `now` | `number?` | The current time, used when the machine has not left the newest entry yet. |
+
+Called from `record` or from a handler as the last skill starts, it gives the time from the first skill of a sequence to
+the last:
+
+```luau
+const isComboReady = history:endsWith(COMBO)
+const isQuickEnough = history:getDuration(#COMBO) <= 2
+
+if isComboReady and isQuickEnough then
+	return S.goTo("ultimate", skill)
+end
+```
+
 ### clear <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau

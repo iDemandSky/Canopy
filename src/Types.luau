@@ -108,6 +108,8 @@ export type History<Name, Record> = {
 	getLast: (self: History<Name, Record>) -> HistoryEntry<Name, Record>?,
 	--- Whether the newest records equal `records`, in order.
 	endsWith: (self: History<Name, Record>, records: { Record }) -> boolean,
+	--- The time from entering the oldest of the last `count` entries (all by default) to leaving the newest, or to `now` while the machine is still in it. Without `now`, an entry not yet left ends where it started.
+	getDuration: (self: History<Name, Record>, count: number?, now: number?) -> number,
 	--- Removes every entry.
 	clear: (self: History<Name, Record>) -> (),
 }

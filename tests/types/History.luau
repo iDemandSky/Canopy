@@ -76,7 +76,9 @@ machine:send("skillUsed", "jump") -- EXPECT the data must be a Skill
 const _wrongCombo = history:endsWith({
 	"jump", -- EXPECT not a Skill
 })
+const comboTime: number = history:getDuration(3, 10)
+const wrongDuration: string = history:getDuration() -- EXPECT the duration is a number
 
 return function()
-	return machine, records, lastName, lastSkill, wrongState, wrongRecords
+	return machine, records, lastName, lastSkill, wrongState, wrongRecords, comboTime, wrongDuration
 end

@@ -106,6 +106,20 @@ function History.endsWith(self: Self, records: { any }): boolean
 	return true
 end
 
+function History.getDuration(self: Self, count: number?, now: number?): number
+	const entries = self.entries
+	const newest = entries[#entries]
+
+	if not newest then
+		return 0
+	end
+
+	const oldest = entries[firstOf(self, count)]
+	const endsAt = newest.leftAt or now or newest.enteredAt
+
+	return endsAt - oldest.enteredAt
+end
+
 function History.clear(self: Self)
 	table.clear(self.entries)
 end

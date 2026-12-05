@@ -136,6 +136,38 @@ describe(
 		)
 
 		it(
+			"measures the time the last entries took",
+			function()
+				const machine, history = newComboMachine()
+
+				expect(history:getDuration()).toBe(0)
+
+				useSkill(machine, "slash", 1)
+				useSkill(machine, "slash", 2)
+				useSkill(machine, "kick", 4)
+
+				expect(history:getDuration()).toBe(3.5)
+				expect(history:getDuration(2)).toBe(2.5)
+				expect(history:getDuration(1)).toBe(0.5)
+				expect(history:getDuration(10)).toBe(3.5)
+			end
+		)
+
+		it(
+			"measures an entry not left yet up to now, or to its start without now",
+			function()
+				const machine, history = newComboMachine()
+
+				useSkill(machine, "slash", 1)
+				machine:send("skillUsed", "kick", 3)
+
+				expect(history:getDuration()).toBe(2)
+				expect(history:getDuration(nil, 5)).toBe(4)
+				expect(history:getDuration(1, 5)).toBe(2)
+			end
+		)
+
+		it(
 			"keeps only the last limit entries",
 			function()
 				const machine, history = newComboMachine(2)
