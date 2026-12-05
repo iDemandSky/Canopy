@@ -1,0 +1,12 @@
+{
+    "name": "SuperState",
+    "tree": {
+        "$className": "DataModel",
+        "ReplicatedStorage": {
+            "$className": "ReplicatedStorage",
+            "SuperState": {
+                "$path": "dist"
+            }
+        }
+    }
+}

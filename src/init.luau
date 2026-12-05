@@ -1,0 +1,120 @@
+const Group = require("@self/Group")
+const History = require("@self/History")
+const Machine = require("@self/Machine")
+const Tree = require("@self/Tree")
+const Types = require("@self/Types")
+
+export type Run<Name, Data, Memory> = Types.Run<Name, Data, Memory>
+export type RunInfo<Name, Data> = Types.RunInfo<Name, Data>
+export type GoTo<Name, Data> = Types.GoTo<Name, Data>
+export type Duration = Types.Duration
+export type Handler<Context, Name, Data, Memory> = Types.Handler<Context, Name, Data, Memory>
+export type StateDefinition<Context, Event, Name, Data, Memory, Record> = Types.StateDefinition<Context, Event, Name, Data, Memory, Record>
+export type State<Context, Event, Name, Data, Record = nil> = Types.State<Context, Event, Name, Data, Record>
+export type TreeDefinition<Context, Event, Name, Data, Record = nil> = Types.TreeDefinition<Context, Event, Name, Data, Record>
+export type Tree<Context, Event, Name, Data, Record = nil> = Types.Tree<Context, Event, Name, Data, Record>
+export type Hooks<Context, Event, Name, Data> = Types.Hooks<Context, Event, Name, Data>
+export type HistoryEntry<Name, Record> = Types.HistoryEntry<Name, Record>
+export type HistoryOptions<Name = string, Record = nil> = Types.HistoryOptions<Name, Record>
+export type SnapshotRun<Name, Data> = Types.SnapshotRun<Name, Data>
+export type Snapshot<Name, Data> = Types.Snapshot<Name, Data>
+export type TraceEntry<Event, Name, Data> = Types.TraceEntry<Event, Name, Data>
+export type History<Name, Record> = Types.History<Name, Record>
+export type MachineOptions<Context, Event, Name, Data, Record = nil> = Types.MachineOptions<Context, Event, Name, Data, Record>
+export type Machine<Context, Event, Name, Data, Record = nil> = Types.Machine<Context, Event, Name, Data, Record>
+export type MemoryBuilder<Context, Event, Name, Data, Memory, Record = nil> = Types.MemoryBuilder<Context, Event, Name, Data, Memory, Record>
+export type Setup<Context, Event, Name, Data, Record = nil> = Types.Setup<Context, Event, Name, Data, Record>
+export type Group<Context, Event, Name, Data, Record = nil> = Types.Group<Context, Event, Name, Data, Record>
+export type SetupOptions<Event> = Types.SetupOptions<Event>
+
+-- The events a setup was given, as a set, or `nil` when it was given none.
+type EventSet = Tree.EventSet
+
+-- The builders behind every `setup`, checking `on` keys against `events` when there are any. Their types come from `Setup`, filled in by the caller's type arguments.
+const function makeBuilders(events: EventSet?)
+	const function withMemory(factory: Tree.MemoryFactory)
+		if type(factory) ~= "function" then
+			error("SuperState.withMemory: the memory factory must be a function.", 2)
+		end
+
+		return table.freeze({
+			state = function(_: any, definition: Types.StateDefinition<any, any, any, any, any, any>)
+				return Tree.state(definition, factory, events)
+			end,
+		})
+	end
+
+	return table.freeze({
+		state = function(definition: Types.StateDefinition<any, any, any, any, any, any>)
+			return Tree.state(definition, nil, events)
+		end,
+		withMemory = withMemory,
+		tree = function(definition: Types.TreeDefinition<any, any, any, any, any>)
+			return Tree.tree(definition, events)
+		end,
+		goTo = function(target: string, data: any?)
+			return Tree.goTo(target, data)
+		end,
+		new = function(
+			tree: Types.Tree<any, any, any, any, any>,
+			context: any,
+			options: Types.MachineOptions<any, any, any, any, any>?
+		)
+			return Machine.new(tree, context, options)
+		end,
+		restore = function(
+			tree: Types.Tree<any, any, any, any, any>,
+			context: any,
+			snapshot: Types.Snapshot<any, any>,
+			options: Types.MachineOptions<any, any, any, any, any>?
+		)
+			return Machine.restore(tree, context, snapshot, options)
+		end,
+		group = function()
+			return Group.new()
+		end,
+		history = function(options: Types.HistoryOptions<any, any>?)
+			return History.new(options)
+		end,
+	})
+end
+
+-- The builders of every setup given no events, shared.
+const unchecked = makeBuilders(nil)
+
+--- The builders for one kind of machine. Give its five types when calling it: `setup<<Context, Event, Name, Data, Record>>()`, with `nil` for `Data` or `Record` when unused. Give `options.events` to have every `on` key checked when the state is built.
+const function setup<Context, Event, Name, Data, Record>(options: SetupOptions<Event>?): Setup<Context, Event, Name, Data, Record>
+	if options == nil or options.events == nil then
+		return unchecked :: any
+	end
+
+	const events: { any } = options.events
+	const set: EventSet = {}
+
+	if type(events) ~= "table" then
+		error("SuperState.setup: 'events' must be a list of the events' names.", 2)
+	end
+
+	for _, event in events do
+		if type(event) ~= "string" then
+			error("SuperState.setup: 'events' must be a list of the events' names.", 2)
+		end
+
+		set[event] = true
+	end
+
+	return makeBuilders(table.freeze(set)) :: any
+end
+
+--- A hierarchical state machine. Build a tree once with `setup`, then make one machine per owner with its `new`.
+return table.freeze({
+	setup = setup,
+	isState = Tree.isState,
+	isTree = Tree.isTree,
+	isGoTo = Tree.isGoTo,
+	isMachine = Machine.isMachine,
+	isHistory = History.isHistory,
+	isGroup = Group.isGroup,
+
+	isValidDuration = Tree.isValidDuration,
+})

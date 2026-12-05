@@ -1,0 +1,20 @@
+[settings]
+backend = "native"
+
+[suites.unit]
+include = ["tests/*.spec.luau"]
+
+# The Studio suites measure the processed package in a place built from bench.project.json. Run them with `bench record`, which rebuilds the place first. See benchmarks/README.md.
+[place]
+file = ".lest/superstate-bench.rbxlx"
+rojo = "bench.project.json"
+
+[suites.bench]
+include = ["tests/bench/**/*.spec.luau"]
+backend = "studio"
+default = false
+
+[suites.memory]
+include = ["tests/memory/**/*.spec.luau"]
+backend = "studio"
+default = false

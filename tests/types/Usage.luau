@@ -1,0 +1,86 @@
+--!strict
+const SuperState = require("../../src")
+
+type Context = { health: number }
+type Event = "knockedBack" | "landed" | "moveStarted"
+type Name = "free" | "usingMove" | "windUp" | "active" | "knockedBack" | "flying"
+
+const S = SuperState.setup<<Context, Event, Name, Model, nil>>({
+	events = {
+		"knockedBack",
+		"landed",
+		"moveStarted",
+	},
+})
+
+
+const active = S.withMemory(function(context, data)
+	return {
+		hits = 0,
+		target = data,
+	}
+end):state({
+	duration = 0.5,
+	onTimeUp = "free",
+	onProcess = function(context, run, now)
+		run.memory.hits += 1
+
+		const hits: number = run.memory.hits
+		const health: number = context.health
+
+		return if hits > health then S.goTo("free") else nil
+	end,
+})
+
+const tree = S.tree({
+	initial = "free",
+	states = {
+		free = S.state({
+			on = {
+				knockedBack = "knockedBack",
+				moveStarted = "usingMove",
+			},
+		}),
+		usingMove = S.state({
+			initial = "windUp",
+			states = {
+				windUp = S.state({
+					duration = 0.2,
+					onTimeUp = "active",
+				}),
+				active = active,
+			},
+		}),
+		knockedBack = S.state({
+			initial = "flying",
+			states = {
+				flying = S.state({
+					on = {
+						landed = function(context, run, data)
+							return S.goTo("free")
+						end,
+					},
+				}),
+			},
+		}),
+	},
+})
+
+const machine = S.new(
+	tree,
+	{
+		health = 100,
+	}
+)
+
+machine:send("landed")
+machine:goTo("free")
+
+const leaf: Name? = machine:getLeaf()
+const context: Context = machine:getContext()
+const path: { Name }? = tree:getPath("flying")
+const parent: Name? = tree:getParent("flying")
+
+return function()
+	return leaf, context, path, parent
+end

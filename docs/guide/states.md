@@ -1,0 +1,225 @@
+---
+title: States
+description: Define a state's children, handlers, timer, memory and functions, and the order they run in.
+outline: [2, 3]
+---
+
+# States
+
+A state is built with [`S.state`](/guide/setup#state), or with [`S.withMemory`](/guide/setup#withmemory) when it keeps
+data of its own. Every field is optional.
+
+The examples on this page use this setup:
+
+::: code-group
+
+```luau [ReplicatedStorage/EnemyStates.luau]
+const SuperState = require("@SuperState")
+
+type Context = { model: Model, target: Model? }
+type Event = "spotted" | "lost" | "hit"
+type Name = "idle" | "fighting" | "chasing" | "attacking" | "stunned"
+
+const S = SuperState.setup<<Context, Event, Name, Model, nil>>()
+```
+
+:::
+
+## State definition <Badge type="tip" text="Added in 0.1.0" />
+
+```luau
+type StateDefinition<Context, Event, Name, Data, Memory, Record> = {
+	states: { [Name]: State<Context, Event, Name, Data, Record> }?,
+	initial: Name?,
+	duration: Duration?,
+	on: { [Event]: Handler<Context, Name, Data, Memory> }?,
+	onTimeUp: Handler<Context, Name, Data, Memory>?,
+	onStart: ((context: Context, run: Run<Name, Data, Memory>) -> ())?,
+	onProcess: ((context: Context, run: Run<Name, Data, Memory>, now: number) -> GoTo<Name, Data>?)?,
+	onEnd: ((context: Context, run: Run<Name, Data, Memory>) -> ())?,
+	record: ((context: Context, run: Run<Name, Data, Memory>) -> Record)?,
+	remember: boolean?,
+	cooldown: number?,
+}
+```
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `states` | `{ [Name]: State }?` | `nil` | The child states. A state with children is a superstate. |
+| `initial` | `Name?` | `nil` | The child entered with the state. Required when it has `states`. |
+| `duration` | [`Duration`](/guide/typing#duration)`?` | `nil` | How long until `onTimeUp`. See [Timed states](#timed-states). |
+| `on` | `{ [Event]: Handler }?` | `nil` | The [handler](#handlers) for each event this state handles. |
+| `onTimeUp` | [`Handler`](/guide/typing#handler)`?` | `nil` | Handles the end of `duration`, in this state or a child. |
+| `onStart` | `(context, run) -> ()` | `nil` | Runs when the state is entered. |
+| `onProcess` | `(context, run, now) -> GoTo?` | `nil` | Runs on each [`process`](/guide/machines#process). Return a `goTo` to move. |
+| `onEnd` | `(context, run) -> ()` | `nil` | Runs when the state is left. |
+| `record` | `(context, run) -> Record` | `nil` | Adds each entry to the machine's [history](/guide/history#recording-a-state). |
+| `remember` | `boolean?` | `false` | Enters the child it was last in, rather than `initial`. See [Remembering a child](#remembering-a-child). |
+| `cooldown` | `number?` | `nil` | Seconds after leaving before it can be entered again. See [Cooldowns](#cooldowns). |
+
+The functions get:
+
+- `context: Context` — the machine's context.
+- `run: Run<Name, Data, Memory>` — this stay in the state. See [Run](/guide/typing#run).
+- `now: number` — the time passed to `process`.
+
+## Nested states
+
+A state with `states` holds other states, and its `initial` names the child entered with it. While a child is active,
+its superstate is active too, so `machine:isIn("fighting")` is true while the machine is in `attacking`.
+
+Names are used once in the whole tree, not once per parent, so `machine:goTo("attacking")` always means one state.
+
+::: code-group
+
+```luau [ReplicatedStorage/EnemyStates.luau]
+const fighting = S.state({
+	initial = "chasing",
+	on = {
+		lost = "idle",
+		hit = "stunned",
+	},
+	states = {
+		chasing = S.state({}),
+		attacking = S.state({}),
+	},
+})
+```
+
+:::
+
+`lost` and `hit` are handled by `fighting`, so they work the same in `chasing` and `attacking`.
+
+## Handlers
+
+A handler decides what an event does. It is one of:
+
+- **A state's name.** The machine moves to that state.
+- **A function** `(context: Context, run: Run<Name, Data, Memory>, data: Data?) -> GoTo<Name, Data>?`. Return
+  [`S.goTo(name, data)`](/guide/setup#goto) to move, or `nil` to pass the event on to the outer states.
+
+An event goes to the innermost active state first, then to each superstate outwards. The first state whose handler
+takes it decides, and the states outside it never see the event. An event that no state takes does nothing.
+
+::: code-group
+
+```luau [ReplicatedStorage/EnemyStates.luau]
+const chasing = S.state({
+	on = {
+		-- Only a hit from the target interrupts the chase; any other hit goes up to `fighting`.
+		hit = function(context, run, attacker)
+			return if attacker == context.target then S.goTo("attacking") else nil
+		end,
+	},
+})
+```
+
+:::
+
+## Timed states
+
+A state with a `duration` runs `onTimeUp` once it has lasted that long. `duration` is seconds, or `{ min, max }`, rolled
+again on each entry. The end time is `run.endsAt`, which `onStart` may change.
+
+`onTimeUp` is a [handler](#handlers), and it passes outwards like an event: when a timed child has no `onTimeUp`, its
+superstate's handler takes it. The time-up happens at `run.endsAt`, not at the later time `process` noticed it, so the
+state entered starts at the exact end.
+
+::: code-group
+
+```luau [ReplicatedStorage/EnemyStates.luau]
+const stunned = S.state({
+	duration = {
+		1,
+		2,
+	},
+	onTimeUp = "fighting",
+})
+```
+
+:::
+
+## Remembering a child
+
+A superstate with `remember = true` enters the child it was last in, rather than its `initial` child. Use it for
+something that an interruption should resume, such as a three-step attack cut off by a stun. The remembered child is
+used whenever the superstate is entered without a deeper target, including when it is entered again while the machine
+is in it. A move that names a child goes to that child.
+
+Each machine remembers on its own. [`forget`](/guide/machines#forget) clears what a state remembers, so it enters
+`initial` again.
+
+::: code-group
+
+```luau [ReplicatedStorage/CharacterStates.luau]
+const attacking = S.state({
+	initial = "first",
+	remember = true,
+	on = {
+		stunned = "stunned",
+	},
+	states = {
+		first = S.state({
+			on = {
+				next = "second",
+			},
+		}),
+		second = S.state({}),
+	},
+})
+```
+
+:::
+
+## Cooldowns
+
+A state with a `cooldown` cannot be entered again until that many seconds after it was left. A move that would enter it,
+at any depth, is refused and changes nothing:
+
+- an event or time-up handler that leads to it passes the event on to the outer states, as if the state had no
+  handler, so an outer state can offer a fallback;
+- [`goTo`](/guide/machines#goto) returns `false`;
+- a `goTo` returned from `onProcess` is ignored, and the next `onProcess` runs.
+
+Entering the state the machine is already in counts as entering it, so a skill with a cooldown cannot be restarted by
+sending its event again. The cooldown is measured with the time of the move, and runs in real time: [pausing or slowing
+the machine](/guide/machines#pausing-and-slowing) does not stretch it. Read it with
+[`isCoolingDown`](/guide/machines#iscoolingdown), and end it early with [`resetCooldown`](/guide/machines#resetcooldown).
+
+::: code-group
+
+```luau [ReplicatedStorage/CharacterStates.luau]
+const dashing = S.state({
+	cooldown = 2,
+	duration = 0.5,
+	onTimeUp = "walking",
+})
+```
+
+:::
+
+## Memory
+
+A state built with
+ [`withMemory`](/guide/setup#withmemory) has `run.memory`, made by its factory on each entry, before
+`onStart`, and dropped when the state is left. Without a factory, `run.memory` is `nil`.
+
+Memory is the state's own. A child cannot read its superstate's memory through its own `run`. Data that several states
+share, or that must outlive a stay, belongs in the context.
+
+## Order of a move
+
+When the machine moves, each state it leaves runs, innermost first:
+
+1. its `onEnd`,
+2. the machine's [`onExit`](/guide/machines#hooks) hook.
+
+Then each state it enters runs, outermost first:
+
+1. its memory factory,
+2. its `record`, when the machine has a [history](/guide/history),
+3. its `onStart`,
+4. the machine's [`onEnter`](/guide/machines#hooks) hook.
+
+After the move, the machine's [`onChanged`](/guide/machines#hooks) hook runs once. A `goTo` or `send` called from any of
+these functions waits until the move has finished.

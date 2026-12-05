@@ -1,0 +1,302 @@
+--- The public types of SuperState. `Context` is the machine's shared data, `Event` the names it can be sent, `Name` the names of its states, `Data` what events and goTos carry, `Memory` a state's own data, and `Record` what a recorded state adds to the history.
+const Identifier = require("./Identifier")
+
+const typing = {}
+
+--- One stay in a state, as its own functions see it. `onStart` may change `endsAt`.
+export type Run<Name, Data, Memory> = {
+	name: Name,
+	--- The data of the `goTo` or event that entered the state.
+	data: Data?,
+	--- The state's own data, made on each entry by its `withMemory` factory, `nil` without one.
+	memory: Memory,
+	startedAt: number,
+	--- When `onTimeUp` runs, `math.huge` for a state with no `duration`.
+	endsAt: number,
+	isTimeUp: boolean,
+}
+
+--- One stay in a state, as code outside the state sees it. A state's memory is its own, so it is left out.
+export type RunInfo<Name, Data> = {
+	name: Name,
+	data: Data?,
+	startedAt: number,
+	endsAt: number,
+	isTimeUp: boolean,
+}
+
+--- Where a state leads, made with `goTo`.
+export type GoTo<Name, Data> = {
+	identifier: Identifier.GoToIdentifier,
+	target: Name,
+	data: Data?,
+}
+
+--- Seconds, or `{ min, max }` rolled on each entry.
+export type Duration = number | { number }
+
+--- A state's name, or a function returning a `GoTo` (`nil` lets the outer states handle it).
+export type Handler<Context, Name, Data, Memory> =
+	| Name
+	| (context: Context, run: Run<Name, Data, Memory>, data: Data?) -> GoTo<Name, Data>?
+
+--- A state as given to `state`.
+export type StateDefinition<Context, Event, Name, Data, Memory, Record> = {
+	states: { [Name]: State<Context, Event, Name, Data, Record> }?,
+	--- The child it starts in; required when it has `states`.
+	initial: Name?,
+	--- Runs `onTimeUp` once the state has lasted this long.
+	duration: Duration?,
+	on: { [Event]: Handler<Context, Name, Data, Memory> }?,
+	--- Handles the end of `duration`; `nil` passes it to the outer states.
+	onTimeUp: Handler<Context, Name, Data, Memory>?,
+	onStart: ((context: Context, run: Run<Name, Data, Memory>) -> ())?,
+	--- Returns a `GoTo` to change state, or `nil` to stay.
+	onProcess: ((context: Context, run: Run<Name, Data, Memory>, now: number) -> GoTo<Name, Data>?)?,
+	onEnd: ((context: Context, run: Run<Name, Data, Memory>) -> ())?,
+	--- Records each entry in the machine's history, with what it returns.
+	record: ((context: Context, run: Run<Name, Data, Memory>) -> Record)?,
+	--- Enters the child it was last in, rather than `initial`, until `forget` clears it. Only for a state with `states`.
+	remember: boolean?,
+	--- Seconds after leaving before it can be entered again. A refused move passes the event to the outer states.
+	cooldown: number?,
+}
+
+--- A checked state, made with `state`. Only SuperState reads its fields.
+export type State<Context, Event, Name, Data, Record = nil> = { identifier: Identifier.StateIdentifier }
+
+--- A tree as given to `tree`.
+export type TreeDefinition<Context, Event, Name, Data, Record = nil> = {
+	initial: Name,
+	states: { [Name]: State<Context, Event, Name, Data, Record> },
+}
+
+--- A checked tree, shared by every machine made from it.
+export type Tree<Context, Event, Name, Data, Record = nil> = {
+	identifier: Identifier.TreeIdentifier,
+	initial: Name,
+	--- Whether the tree has the state `name` at any depth.
+	hasState: (self: Tree<Context, Event, Name, Data, Record>, name: string) -> boolean,
+	--- The names from the outermost state down to `name`.
+	getPath: (self: Tree<Context, Event, Name, Data, Record>, name: Name) -> { Name }?,
+	--- The state that holds `name`, `nil` for an outermost state.
+	getParent: (self: Tree<Context, Event, Name, Data, Record>, name: Name) -> Name?,
+	--- Whether `name` is `withinName` or a state inside it.
+	isWithin: (self: Tree<Context, Event, Name, Data, Record>, name: Name, withinName: Name) -> boolean,
+}
+
+--- One stay in a recorded state.
+export type HistoryEntry<Name, Record> = {
+	name: Name,
+	--- What the state's `record` returned on entry.
+	record: Record,
+	enteredAt: number,
+	--- When the state was left, `nil` while the machine is still in it.
+	leftAt: number?,
+}
+
+--- How a history is made.
+export type HistoryOptions<Name = string, Record = nil> = {
+	--- How many entries it keeps, dropping the oldest. 16 by default.
+	limit: number?,
+	--- Entries to start with, oldest first, such as those `getEntries` returned before a restore. Each is copied.
+	entries: { HistoryEntry<Name, Record> }?,
+}
+
+--- The entries of recorded states, oldest first, made with `history`.
+export type History<Name, Record> = {
+	identifier: Identifier.HistoryIdentifier,
+	--- The last `count` entries (all by default), oldest first.
+	getEntries: (self: History<Name, Record>, count: number?) -> { HistoryEntry<Name, Record> },
+	--- The records of the last `count` entries (all by default), oldest first.
+	getRecords: (self: History<Name, Record>, count: number?) -> { Record },
+	--- The newest entry.
+	getLast: (self: History<Name, Record>) -> HistoryEntry<Name, Record>?,
+	--- Whether the newest records equal `records`, in order.
+	endsWith: (self: History<Name, Record>, records: { Record }) -> boolean,
+	--- The time from entering the oldest of the last `count` entries (all by default) to leaving the newest, or to `now` while the machine is still in it. Without `now`, an entry not yet left ends where it started.
+	getDuration: (self: History<Name, Record>, count: number?, now: number?) -> number,
+	--- Removes every entry.
+	clear: (self: History<Name, Record>) -> (),
+}
+
+--- One run in a snapshot. `endsAt` is `nil` for a state with no duration, so the snapshot holds no `math.huge`.
+export type SnapshotRun<Name, Data> = {
+	name: Name,
+	data: Data?,
+	startedAt: number,
+	endsAt: number?,
+	isTimeUp: boolean,
+}
+
+--- Where a machine stands, as plain data to send to clients or save, made by `getSnapshot` and read by `restore`. State memory is left out and made again on restore.
+export type Snapshot<Name, Data> = {
+	--- The runs of the states the machine is in, outermost first.
+	runs: { SnapshotRun<Name, Data> },
+	--- The last process time.
+	time: number,
+	pausedAt: number?,
+	--- `nil` for 1.
+	timeScale: number?,
+	--- When each state that was left with a cooldown can be entered again.
+	cooldownEnds: { [Name]: number }?,
+	--- The child each `remember` state was last in.
+	remembered: { [Name]: Name }?,
+}
+
+--- One event or time-up the machine was given, kept by `trace` and told to `onEvent`.
+export type TraceEntry<Event, Name, Data> = {
+	--- The event, `nil` for a time-up.
+	event: Event?,
+	isTimeUp: boolean,
+	data: Data?,
+	--- The time of the event, or the end of the duration for a time-up.
+	at: number,
+	--- The state whose handler took it, `nil` when no state did.
+	handledBy: Name?,
+	hasMoved: boolean,
+}
+
+--- What the owner is told as the machine enters, leaves and moves.
+export type Hooks<Context, Event, Name, Data> = {
+	onEnter: ((context: Context, name: Name, run: RunInfo<Name, Data>) -> ())?,
+	onExit: ((context: Context, name: Name, run: RunInfo<Name, Data>) -> ())?,
+	onChanged: ((context: Context, path: { Name }, previousPath: { Name }, at: number) -> ())?,
+	--- After each event and time-up, with what happened to it.
+	onEvent: ((context: Context, entry: TraceEntry<Event, Name, Data>) -> ())?,
+}
+
+--- How a machine is made.
+export type MachineOptions<Context, Event, Name, Data, Record = nil> = {
+	--- The start time, 0 by default.
+	at: number?,
+	hooks: Hooks<Context, Event, Name, Data>?,
+	--- Rolls `{ min, max }` durations, `math.random` by default.
+	random: Random?,
+	--- How many moves one `process` may make, so states that send each other back and forth cannot hang. 16 by default.
+	maxMoves: number?,
+	--- Where the entries of recorded states go, made by `history`.
+	history: History<Name, Record>?,
+	--- How many events and time-ups to keep for `getTrace`. None by default.
+	trace: number?,
+	--- How fast durations run: 2 halves them, 0.5 doubles them. 1 by default.
+	timeScale: number?,
+}
+
+--- One machine, made from a tree with `new`.
+export type Machine<Context, Event, Name, Data, Record = nil> = {
+	identifier: Identifier.MachineIdentifier,
+	--- Runs time-ups and `onProcess` until nothing changes. Returns whether the machine moved.
+	process: (self: Machine<Context, Event, Name, Data, Record>, now: number) -> boolean,
+	--- Sends an event to the innermost state, then outwards until one handles it. Returns whether the machine moved.
+	send: (self: Machine<Context, Event, Name, Data, Record>, event: Event, data: Data?, at: number?) -> boolean,
+	--- Moves to `target` at once. Returns `false` for a state the tree does not have.
+	goTo: (self: Machine<Context, Event, Name, Data, Record>, target: Name, data: Data?, at: number?) -> boolean,
+	--- Freezes every duration and skips `process` until `resume`. Events and goTos still work.
+	pause: (self: Machine<Context, Event, Name, Data, Record>, at: number?) -> (),
+	--- Unfreezes the durations, pushing each end back by the time it was paused.
+	resume: (self: Machine<Context, Event, Name, Data, Record>, at: number?) -> (),
+	isPaused: (self: Machine<Context, Event, Name, Data, Record>) -> boolean,
+	--- Changes how fast durations run from `at` on, stretching or shrinking the time each state has left. More than 0.
+	setTimeScale: (self: Machine<Context, Event, Name, Data, Record>, scale: number, at: number?) -> (),
+	getTimeScale: (self: Machine<Context, Event, Name, Data, Record>) -> number,
+	--- Leaves every state, innermost first, and stops the machine for good.
+
+	stop: (self: Machine<Context, Event, Name, Data, Record>) -> (),
+	--- Whether the machine is in `name`, or in a state inside it.
+	isIn: (self: Machine<Context, Event, Name, Data, Record>, name: Name) -> boolean,
+	--- Whether a state the machine is in has a handler for `event`, without sending it. A handler function counts even though it may pass the event on; a move to a state cooling down at `at` does not.
+	canSend: (self: Machine<Context, Event, Name, Data, Record>, event: Event, at: number?) -> boolean,
+	--- Whether `name` was left less than its `cooldown` ago, at `at` (the last process time by default).
+	isCoolingDown: (self: Machine<Context, Event, Name, Data, Record>, name: Name, at: number?) -> boolean,
+	--- When `name` could be entered again after it was last left, even if that time has passed. `nil` when it has no cooldown, was never left, is being run or was reset.
+
+	getCooldownEnd: (self: Machine<Context, Event, Name, Data, Record>, name: Name) -> number?,
+	--- Ends the cooldown of `name`, or of every state.
+	resetCooldown: (self: Machine<Context, Event, Name, Data, Record>, name: Name?) -> (),
+	--- Clears the child `name` remembers, or what every state remembers, so it enters `initial` again.
+	forget: (self: Machine<Context, Event, Name, Data, Record>, name: Name?) -> (),
+
+
+	isStopped: (self: Machine<Context, Event, Name, Data, Record>) -> boolean,
+	--- A copy of the names it is in, outermost first.
+	getPath: (self: Machine<Context, Event, Name, Data, Record>) -> { Name },
+	--- The innermost state it is in.
+	getLeaf: (self: Machine<Context, Event, Name, Data, Record>) -> Name?,
+	--- The run of `name` while the machine is in it, without its memory.
+	getRun: (self: Machine<Context, Event, Name, Data, Record>, name: Name) -> RunInfo<Name, Data>?,
+	getContext: (self: Machine<Context, Event, Name, Data, Record>) -> Context,
+	getTree: (self: Machine<Context, Event, Name, Data, Record>) -> Tree<Context, Event, Name, Data, Record>,
+	--- The history given in its options.
+	getHistory: (self: Machine<Context, Event, Name, Data, Record>) -> History<Name, Record>?,
+	--- The last `count` events and time-ups (all kept by default), oldest first. Empty unless `trace` was given in the options.
+	getTrace: (self: Machine<Context, Event, Name, Data, Record>, count: number?) -> { TraceEntry<Event, Name, Data> },
+	--- Where the machine stands, as plain data for `restore`.
+
+	getSnapshot: (self: Machine<Context, Event, Name, Data, Record>) -> Snapshot<Name, Data>,
+}
+
+--- Machines processed together, made with `group`. A machine that only waits on a duration costs nothing until it ends.
+export type Group<Context, Event, Name, Data, Record = nil> = {
+	identifier: Identifier.GroupIdentifier,
+	--- Adds a machine. A machine is in one group at most; a stopped machine is not added.
+	add: (self: Group<Context, Event, Name, Data, Record>, machine: Machine<Context, Event, Name, Data, Record>) -> (),
+	remove: (self: Group<Context, Event, Name, Data, Record>, machine: Machine<Context, Event, Name, Data, Record>) -> (),
+	has: (self: Group<Context, Event, Name, Data, Record>, machine: Machine<Context, Event, Name, Data, Record>) -> boolean,
+	--- Processes the machines that poll with `onProcess` and those whose next duration has ended. Returns how many moved.
+	process: (self: Group<Context, Event, Name, Data, Record>, now: number) -> number,
+	getSize: (self: Group<Context, Event, Name, Data, Record>) -> number,
+	--- The machines in the group, in no order.
+	getMachines: (self: Group<Context, Event, Name, Data, Record>) -> { Machine<Context, Event, Name, Data, Record> },
+}
+
+--- A state builder whose memory type is set, made by `withMemory`.
+export type MemoryBuilder<Context, Event, Name, Data, Memory, Record = nil> = {
+	state: (self: MemoryBuilder<Context, Event, Name, Data, Memory, Record>, definition: StateDefinition<Context, Event, Name, Data, Memory, Record>) -> State<Context, Event, Name, Data, Record>,
+}
+
+--- How `setup` is called.
+export type SetupOptions<Event> = {
+	--- Every event of the machine. Each `on` key is checked against it when the state is built, and `send` warns once about an event outside it, because the type checker does not check the keys of an `on` table.
+	events: { Event },
+
+}
+
+--- The builders of one kind of machine, made by `setup`.
+
+export type Setup<Context, Event, Name, Data, Record = nil> = {
+	--- A checked state with no memory.
+	state: (
+		definition: StateDefinition<Context, Event, Name, Data, nil, Record>
+	) -> State<Context, Event, Name, Data, Record>,
+	--- Gives the next state its own memory, made by `factory` on each entry and typed from what it returns.
+	withMemory: <Memory>(
+		factory: (context: Context, data: Data?) -> Memory
+	) -> MemoryBuilder<Context, Event, Name, Data, Memory, Record>,
+	--- A checked tree. Errors on a repeated name, a missing `initial` or a handler leading to an unknown state.
+	tree: (
+		definition: TreeDefinition<Context, Event, Name, Data, Record>
+	) -> Tree<Context, Event, Name, Data, Record>,
+	--- Where a state leads, returned from `onProcess` or a handler. `data` reaches every state entered.
+	goTo: (target: Name, data: Data?) -> GoTo<Name, Data>,
+	--- A started machine in the tree's `initial` state and its initial children.
+	new: (
+		tree: Tree<Context, Event, Name, Data, Record>,
+		context: Context,
+		options: MachineOptions<Context, Event, Name, Data, Record>?
+	) -> Machine<Context, Event, Name, Data, Record>,
+	--- A machine put back where a snapshot was taken, without running `onStart`, `record` or hooks. Each state's memory is made again.
+	restore: (
+		tree: Tree<Context, Event, Name, Data, Record>,
+		context: Context,
+		snapshot: Snapshot<Name, Data>,
+		options: MachineOptions<Context, Event, Name, Data, Record>?
+	) -> Machine<Context, Event, Name, Data, Record>,
+	--- An empty group, which processes many machines in one call.
+	group: () -> Group<Context, Event, Name, Data, Record>,
+	--- A history to give to `new`, keeping the last `limit` entries (16 by default).
+
+	history: (options: HistoryOptions<Name, Record>?) -> History<Name, Record>,
+}
+
+return table.freeze(typing)

@@ -1,0 +1,31 @@
+[package]
+name = "idemandsky/superstate"
+version = "0.1.0"
+description = "A hierarchical state machine for Roblox (luau): nested states, timed states, and events that pass outwards from the innermost state."
+authors = ["iDemandSky"]
+repository = "https://github.com/iDemandSky/SuperState"
+license = "MIT"
+
+[target]
+environment = "roblox"
+main = "src/init.luau"
+
+[indices]
+Wally = "https://github.com/UpliftGames/wally-index"
+Pesde = "https://github.com/pesde-pkg/index"
+
+[config]
+roblox-packages-out = "Packages"
+luau-packages-out = "Packages/Luau"
+
+[tools]
+lest = "ember:lest-luau/lest@0.6.1"
+larvae = "ember:larvae-luau/larvae@0.11.0"
+rojo = "rojo-rbx/rojo@7.7.1"
+luau-lsp = "ember:johnnymorganz/luau-lsp@1.70.1"
+
+[dependencies]
+jecs = { name = "ukendio/jecs", version = "^", index = "Wally" }
+
+[dev-dependencies]
+ui-labs = { name = "pepeeltoro41/ui-labs", version = "^", index = "Wally" }
