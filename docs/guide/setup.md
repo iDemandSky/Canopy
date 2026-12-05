@@ -28,11 +28,39 @@ const S = SuperState.setup<<Context, Event, Name, Model, nil>>()
 ## setup <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau
-SuperState.setup<<Context, Event, Name, Data, Record>>(): Setup<Context, Event, Name, Data, Record>
+SuperState.setup<<Context, Event, Name, Data, Record>>(
+	options: SetupOptions<Event>? -- Every event, to check the keys of each `on` table
+): Setup<Context, Event, Name, Data, Record>
 ```
 
 Returns the builders below, typed with the five types. Give all five, with `nil` for `Data` or `Record` when you don't
 use them: a type left out is not checked.
+
+- `options` — a table with:
+  - `events: { Event }` — every event the machine can be sent. The type checker checks this list against `Event`,
+    but not the keys of an `on` table (see [the known gap](/guide/typing#what-the-analyzer-reports)). With the list,
+    [`state`](#state) errors on an `on` key that is not in it, as soon as the state is built, and `send` warns once
+    about an event that is not in it and that no state handled.
+
+::: code-group
+
+```luau [ReplicatedStorage/CharacterStates.luau]
+const S = SuperState.setup<<Context, Event, Name, Data, nil>>({
+	events = {
+		"knockedBack",
+		"landed",
+		"moveStarted",
+	},
+})
+```
+
+:::
+
+| | Cause | Message |
+| --- | --- | --- |
+| <Badge type="danger" text="Error" /> | `options.events` holds something that is not a string | `SuperState.setup: 'events' must be a list of the events' names.` |
+| <Badge type="danger" text="Error" /> | A state's `on` has a key not in `options.events` (from `state` and `withMemory`) | `SuperState.state: '<event>' is not one of the events given to setup.` |
+| <Badge type="warning" text="Warning" /> | `send` was given an event not in `options.events` that no state handled (once per tree and event) | `SuperState: '<event>' is not one of the events given to setup.` |
 
 ### Setup type <Badge type="tip" text="Added in 0.1.0" />
 
@@ -43,7 +71,9 @@ type Setup<Context, Event, Name, Data, Record = nil> = {
 	tree: (definition: TreeDefinition<Context, Event, Name, Data, Record>) -> Tree<Context, Event, Name, Data, Record>,
 	goTo: (target: Name, data: Data?) -> GoTo<Name, Data>,
 	new: (tree: Tree<Context, Event, Name, Data, Record>, context: Context, options: MachineOptions<Context, Event, Name, Data, Record>?) -> Machine<Context, Event, Name, Data, Record>,
-	history: (options: HistoryOptions?) -> History<Name, Record>,
+	restore: (tree: Tree<Context, Event, Name, Data, Record>, context: Context, snapshot: Snapshot<Name, Data>, options: MachineOptions<Context, Event, Name, Data, Record>?) -> Machine<Context, Event, Name, Data, Record>,
+	group: () -> Group<Context, Event, Name, Data, Record>,
+	history: (options: HistoryOptions<Name, Record>?) -> History<Name, Record>,
 }
 ```
 
@@ -53,7 +83,9 @@ type Setup<Context, Event, Name, Data, Record = nil> = {
 - `Data` — what events and goTos carry, such as a skill's name or a target. `nil` when they carry nothing.
 - `Record` — what a recorded state adds to the [history](/guide/history). `nil` when nothing is recorded.
 
-[`history`](/guide/history#history) is listed on the History page.
+[`history`](/guide/history#history) is listed on the History page, and [`group`](/guide/groups#group) on the Groups
+page.
+
 
 ## state <Badge type="tip" text="Added in 0.1.0" />
 

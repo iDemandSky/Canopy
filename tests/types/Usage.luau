@@ -5,7 +5,14 @@ type Context = { health: number }
 type Event = "knockedBack" | "landed" | "moveStarted"
 type Name = "free" | "usingMove" | "windUp" | "active" | "knockedBack" | "flying"
 
-const S = SuperState.setup<<Context, Event, Name, Model, nil>>()
+const S = SuperState.setup<<Context, Event, Name, Model, nil>>({
+	events = {
+		"knockedBack",
+		"landed",
+		"moveStarted",
+	},
+})
+
 
 const active = S.withMemory(function(context, data)
 	return {

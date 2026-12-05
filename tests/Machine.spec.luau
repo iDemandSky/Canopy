@@ -729,4 +729,69 @@ describe(
 	end
 )
 
+describe(
+	"setup events",
+	function()
+		const Checked = SuperState.setup<<any, string, string, any, any>>({
+			events = {
+				"landed",
+				"jumped",
+			},
+		})
+
+		it(
+			"errors on an on key that is not one of the events",
+			function()
+				expect(function()
+					Checked.state({
+						on = {
+							landd = "a",
+						},
+					})
+				end).toThrow("'landd' is not one of the events given to setup")
+			end
+		)
+
+		it(
+			"builds states whose keys are all events",
+			function()
+				const tree = Checked.tree({
+					initial = "a",
+					states = {
+						a = Checked.state({
+							on = {
+								landed = "b",
+							},
+						}),
+						b = Checked.withMemory(function()
+							return {}
+						end):state({
+							on = {
+								jumped = "a",
+							},
+						}),
+					},
+				})
+				const machine = Checked.new(tree, {})
+
+				expect(machine:send("landed")).toBe(true)
+				expect(machine:send("other")).toBe(false)
+			end
+		)
+
+		it(
+			"errors on events that are not names",
+			function()
+				expect(function()
+					SuperState.setup<<any, any, string, any, any>>({
+						events = {
+							5,
+						},
+					})
+				end).toThrow("'events' must be a list")
+			end
+		)
+	end
+)
+
 return nil

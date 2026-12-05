@@ -45,9 +45,21 @@ inside that state's own functions.
 - A table that was not built with `S.state` or `S.withMemory`, used as a state.
 
 ::: warning A known gap
-A misspelt event **key** inside `on = { ... }` is not reported. The new type solver does not check the keys of a table
-literal given to an optional field. The event is then never handled, so test that each event reaches its handler.
+A misspelt event **key** inside `on = { ... }` is not reported by the new type solver, which does not check the keys of
+a table literal passed to a function. Give [`setup`](/guide/setup#setup) the list of events to close the gap: the type
+checker checks the list against `Event`, and `S.state` errors on any `on` key that is not in it, when the module that
+builds the tree loads.
+
+```luau
+const S = SuperState.setup<<Context, Event, Name, Data, nil>>({
+	events = {
+		"knockedBack",
+		"landed",
+	},
+})
+```
 :::
+
 
 ## Types
 

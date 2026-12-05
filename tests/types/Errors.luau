@@ -51,6 +51,13 @@ const machine = S.new(
 machine:send("jumped") -- EXPECT unknown event
 machine:goTo("flyng") -- EXPECT unknown state
 
+const _checked = SuperState.setup<<Context, Event, Name, nil, nil>>({
+	events = {
+		"landd", -- EXPECT unknown event in the list
+	},
+})
+
+
 return function()
 	return misspelt, badTarget, badGoTo
 end

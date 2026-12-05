@@ -9,6 +9,9 @@ type TreeDefinition = Types.TreeDefinition<any, any, any, any, any>
 -- Makes a state's memory on each entry, from the context and the data it was entered with.
 export type MemoryFactory = (context: any, data: any) -> any
 
+-- The events given to `setup`, as a set.
+export type EventSet = { [string]: boolean }
+
 -- A built state as SuperState reads it. The public `Types.State` hides these fields.
 export type BuiltState = {
 	identifier: Identifier.StateIdentifier,
@@ -37,6 +40,8 @@ export type BuiltTree = {
 	hasCooldowns: boolean,
 	-- Whether any state remembers its child, so leaving a state in a tree without one skips the check.
 	hasRemember: boolean,
+	-- The events given to the setup that built the tree, so `send` can warn about another. `nil` without them.
+	events: EventSet?,
 }
 
 type State = BuiltState
@@ -122,7 +127,7 @@ function api.rollDuration(duration: Duration, random: Random?): number
 end
 
 --- A checked, frozen state with an optional memory factory. Errors on a wrong field.
-function api.state(definition: StateDefinition, memory: MemoryFactory?): State
+function api.state(definition: StateDefinition, memory: MemoryFactory?, events: EventSet?): State
 	if type(definition) ~= "table" then
 		error("SuperState.state: a state is a table.", 3)
 	end
@@ -171,6 +176,10 @@ function api.state(definition: StateDefinition, memory: MemoryFactory?): State
 
 		if not isEventName or not isHandler(handler) then
 			error("SuperState.state: 'on' maps an event's name to a state's name or a function.", 3)
+		end
+
+		if events and not events[event] then
+			error(`SuperState.state: '{event}' is not one of the events given to setup.`, 3)
 		end
 	end
 
@@ -252,7 +261,7 @@ end
 table.freeze(TreeMethods)
 
 --- A checked, indexed tree. Errors on a repeated name, a missing `initial` or a handler leading to an unknown state.
-function api.tree(definition: TreeDefinition): BuiltTree
+function api.tree(definition: TreeDefinition, events: EventSet?): BuiltTree
 	if type(definition) ~= "table" then
 		error("SuperState.tree: a tree is { initial, states }.", 3)
 	end
@@ -327,6 +336,7 @@ function api.tree(definition: TreeDefinition): BuiltTree
 			pathOf = table.freeze(pathOf),
 			hasCooldowns = hasCooldowns,
 			hasRemember = hasRemember,
+			events = events,
 		},
 		TreeMethods
 	)

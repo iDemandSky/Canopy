@@ -88,6 +88,35 @@ const function warnUnknown(self: Self, target: string)
 	end
 end
 
+-- Events outside the setup's `events` already warned about, per tree.
+const warnedEventOf: { [any]: { [string]: boolean } } = setmetatable(
+	{},
+	{
+		__mode = "k",
+	}
+) :: any
+
+-- Warns once per tree about an event no state handled that the setup's `events` do not list, which is likely misspelt.
+const function checkEvent(self: Self, event: any)
+	const events = self.tree.events
+
+	if not events or events[event] then
+		return
+	end
+
+	local warned = warnedEventOf[self.tree]
+
+	if not warned then
+		warned = {}
+		warnedEventOf[self.tree] = warned
+	end
+
+	if not warned[event] then
+		warned[event] = true
+		report(`SuperState: '{tostring(event)}' is not one of the events given to setup.`)
+	end
+end
+
 const function enter(self: Self, name: string, data: any, at: number)
 	const state: State = self.tree.stateOf[name]
 
@@ -287,7 +316,6 @@ const function transition(self: Self, target: string, data: any, at: number): (b
 	end
 
 	if onChanged then
-
 		onChanged(self.context, table.clone(self.path), previousPath :: { string }, at)
 	end
 
@@ -387,11 +415,15 @@ end
 
 const function sendEvent(self: Self, event: any, data: any, at: number): boolean
 	const hasMoved, handledBy = dispatch(self, pickEvent, event, data, at, #self.path)
+
+	if handledBy == nil then
+		checkEvent(self, event)
+	end
+
 	const isKept = self.traceLimit ~= nil
 	const isHooked = self.hooks.onEvent ~= nil
 
 	if isKept or isHooked then
-
 		note(
 			self,
 			{

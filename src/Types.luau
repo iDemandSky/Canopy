@@ -255,7 +255,15 @@ export type MemoryBuilder<Context, Event, Name, Data, Memory, Record = nil> = {
 	state: (self: MemoryBuilder<Context, Event, Name, Data, Memory, Record>, definition: StateDefinition<Context, Event, Name, Data, Memory, Record>) -> State<Context, Event, Name, Data, Record>,
 }
 
+--- How `setup` is called.
+export type SetupOptions<Event> = {
+	--- Every event of the machine. Each `on` key is checked against it when the state is built, and `send` warns once about an event outside it, because the type checker does not check the keys of an `on` table.
+	events: { Event },
+
+}
+
 --- The builders of one kind of machine, made by `setup`.
+
 export type Setup<Context, Event, Name, Data, Record = nil> = {
 	--- A checked state with no memory.
 	state: (
