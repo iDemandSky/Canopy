@@ -56,7 +56,7 @@ same fields is never taken for one. `S.tree` and `S.new` use these checks to ref
 ### isState <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau
-SuperState.isState(value: any): boolean
+SuperState.isState(value: unknown): boolean
 ```
 
 Returns whether `value` was made by `state` or `withMemory`.
@@ -64,7 +64,7 @@ Returns whether `value` was made by `state` or `withMemory`.
 ### isTree <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau
-SuperState.isTree(value: any): boolean
+SuperState.isTree(value: unknown): boolean
 ```
 
 Returns whether `value` was made by `tree`.
@@ -72,7 +72,7 @@ Returns whether `value` was made by `tree`.
 ### isGoTo <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau
-SuperState.isGoTo(value: any): boolean
+SuperState.isGoTo(value: unknown): boolean
 ```
 
 Returns whether `value` was made by `goTo`.
@@ -80,7 +80,7 @@ Returns whether `value` was made by `goTo`.
 ### isMachine <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau
-SuperState.isMachine(value: any): boolean
+SuperState.isMachine(value: unknown): boolean
 ```
 
 Returns whether `value` was made by `new`.
@@ -88,7 +88,7 @@ Returns whether `value` was made by `new`.
 ### isHistory <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau
-SuperState.isHistory(value: any): boolean
+SuperState.isHistory(value: unknown): boolean
 ```
 
 Returns whether `value` was made by `history`.

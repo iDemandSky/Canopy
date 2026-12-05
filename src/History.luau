@@ -47,12 +47,12 @@ function History.new(options: Types.HistoryOptions?): Types.History<any, any>
 end
 
 --- Whether `value` was made by `history`.
-function History.isHistory(value: any): boolean
+function History.isHistory(value: unknown): boolean
 	if type(value) ~= "table" then
 		return false
 	end
 
-	return value.identifier == Identifier.history
+	return (value :: any).identifier == Identifier.history
 end
 
 --- Adds an entry, dropping the oldest past the limit. Used by the machine.

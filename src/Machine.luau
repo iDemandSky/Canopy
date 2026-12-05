@@ -323,12 +323,12 @@ function Machine.new(
 end
 
 --- Whether `value` was made by `new`.
-function Machine.isMachine(value: any): boolean
+function Machine.isMachine(value: unknown): boolean
 	if type(value) ~= "table" then
 		return false
 	end
 
-	return value.identifier == Identifier.machine
+	return (value :: any).identifier == Identifier.machine
 end
 
 function Machine.process(self: Self, now: number): boolean

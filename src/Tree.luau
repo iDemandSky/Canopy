@@ -55,30 +55,30 @@ const function isHandler(handler: any): boolean
 end
 
 --- Whether `value` was made by `state`.
-function api.isState(value: any): boolean
+function api.isState(value: unknown): boolean
 	if type(value) ~= "table" then
 		return false
 	end
 
-	return value.identifier == Identifier.state
+	return (value :: any).identifier == Identifier.state
 end
 
 --- Whether `value` was made by `tree`.
-function api.isTree(value: any): boolean
+function api.isTree(value: unknown): boolean
 	if type(value) ~= "table" then
 		return false
 	end
 
-	return value.identifier == Identifier.tree
+	return (value :: any).identifier == Identifier.tree
 end
 
 --- Whether `value` was made by `goTo`.
-function api.isGoTo(value: any): boolean
+function api.isGoTo(value: unknown): boolean
 	if type(value) ~= "table" then
 		return false
 	end
 
-	return value.identifier == Identifier.goTo
+	return (value :: any).identifier == Identifier.goTo
 end
 
 --- Whether `duration` is seconds (0 or more) or `{ min, max }` with 0 <= min <= max.
