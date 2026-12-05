@@ -535,6 +535,22 @@ function Machine.isIn(self: Self, name: any): boolean
 	return table.find(self.path, name) ~= nil
 end
 
+function Machine.canSend(self: Self, event: any): boolean
+	if self.hasStopped then
+		return false
+	end
+
+	for index = #self.path, 1, -1 do
+		const handler = pickEvent(self.tree.stateOf[self.path[index]], event)
+
+		if handler ~= nil then
+			return true
+		end
+	end
+
+	return false
+end
+
 function Machine.isStopped(self: Self): boolean
 	return self.hasStopped
 end

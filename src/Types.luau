@@ -147,6 +147,9 @@ export type Machine<Context, Event, Name, Data, Record = nil> = {
 	stop: (self: Machine<Context, Event, Name, Data, Record>) -> (),
 	--- Whether the machine is in `name`, or in a state inside it.
 	isIn: (self: Machine<Context, Event, Name, Data, Record>, name: Name) -> boolean,
+	--- Whether a state the machine is in has a handler for `event`, without sending it. A handler function counts even though it may pass the event on.
+	canSend: (self: Machine<Context, Event, Name, Data, Record>, event: Event) -> boolean,
+
 	isStopped: (self: Machine<Context, Event, Name, Data, Record>) -> boolean,
 	--- A copy of the names it is in, outermost first.
 	getPath: (self: Machine<Context, Event, Name, Data, Record>) -> { Name },
