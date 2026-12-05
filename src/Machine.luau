@@ -11,7 +11,7 @@ const DEFAULT_MAX_MOVES = 16
 
 -- The hooks of a machine made without any, shared so each machine does not make its own empty table.
 -- Frozen tables read as read-only, so the cast lets it stand in for any machine's hooks.
-const NO_HOOKS: Types.Hooks<any, any, any> = table.freeze({}) :: any
+const NO_HOOKS: Types.Hooks<any, any, any, any> = table.freeze({}) :: any
 
 -- `warn` is missing outside Roblox.
 const report: (string) -> () = (warn :: any) or print
@@ -27,7 +27,7 @@ type Fields = {
 	identifier: Identifier.MachineIdentifier,
 	tree: Tree.BuiltTree,
 	context: any,
-	hooks: Types.Hooks<any, any, any>,
+	hooks: Types.Hooks<any, any, any, any>,
 	random: Random?,
 	maxMoves: number,
 	history: Types.History<any, any>?,
@@ -54,7 +54,13 @@ type Fields = {
 	pausedAt: number?,
 	-- How fast durations run, `nil` for 1.
 	timeScale: number?,
+	-- How many trace entries to keep, `nil` to keep none.
+	traceLimit: number?,
+	-- The last `traceLimit` events and time-ups, oldest first.
+	trace: { TraceEntry }?,
 }
+
+type TraceEntry = Types.TraceEntry<any, string, any>
 
 type Self = typeof(setmetatable({}::Fields, Machine))
 
@@ -314,7 +320,7 @@ const function handle(self: Self, handler: any, run: Run, data: any, at: number)
 	return hasMoved, not isRefusedMove
 end
 
--- Gives a handler from the state at `depth` outwards; the first state that handles it decides. `pick` reads the handler of a state for `key`, so no function is made per call.
+-- Gives a handler from the state at `depth` outwards; the first state that handles it decides. `pick` reads the handler of a state for `key`, so no function is made per call. Returns whether the machine moved, and the state that handled it.
 const function dispatch(
 	self: Self,
 	pick: (state: State, key: any) -> any,
@@ -322,21 +328,49 @@ const function dispatch(
 	data: any,
 	at: number,
 	depth: number
-): boolean
+): (boolean, string?)
 	for index = depth, 1, -1 do
-		const state: State = self.tree.stateOf[self.path[index]]
-		const handler = pick(state, key)
+		const name = self.path[index]
+		const handler = pick(self.tree.stateOf[name], key)
 
 		if handler ~= nil then
 			const hasMoved, isHandled = handle(self, handler, self.runs[index], data, at)
 
 			if isHandled then
-				return hasMoved
+				return hasMoved, name
 			end
 		end
 	end
 
-	return false
+	return false, nil
+end
+
+-- Whether events and time-ups are traced, by a kept trace or an `onEvent` hook.
+const function isTracing(self: Self): boolean
+	const isKept = self.traceLimit ~= nil
+	const isHooked = self.hooks.onEvent ~= nil
+
+	return isKept or isHooked
+end
+
+-- Keeps `entry` in the trace and tells the `onEvent` hook.
+const function note(self: Self, entry: TraceEntry)
+	const trace = self.trace
+	const limit = self.traceLimit
+
+	if trace and limit then
+		table.insert(trace, entry)
+
+		if #trace > limit then
+			table.remove(trace, 1)
+		end
+	end
+
+	const onEvent = self.hooks.onEvent
+
+	if onEvent then
+		onEvent(self.context, table.clone(entry))
+	end
 end
 
 const function pickEvent(state: State, event: any): any
@@ -350,7 +384,23 @@ const function pickTimeUp(state: State, _: any): any
 end
 
 const function sendEvent(self: Self, event: any, data: any, at: number): boolean
-	return dispatch(self, pickEvent, event, data, at, #self.path)
+	const hasMoved, handledBy = dispatch(self, pickEvent, event, data, at, #self.path)
+
+	if isTracing(self) then
+		note(
+			self,
+			{
+				event = event,
+				isTimeUp = false,
+				data = data,
+				at = at,
+				handledBy = handledBy,
+				hasMoved = hasMoved,
+			}
+		)
+	end
+
+	return hasMoved
 end
 
 const function flush(self: Self)
@@ -384,7 +434,23 @@ const function step(self: Self, now: number): boolean
 			run.isTimeUp = true
 			self.isStale = true
 
-			if dispatch(self, pickTimeUp, nil, nil, run.endsAt, index) then
+			const hasMoved, handledBy = dispatch(self, pickTimeUp, nil, nil, run.endsAt, index)
+
+			if isTracing(self) then
+				note(
+					self,
+					{
+						event = nil,
+						isTimeUp = true,
+						data = nil,
+						at = run.endsAt,
+						handledBy = handledBy,
+						hasMoved = hasMoved,
+					}
+				)
+			end
+
+			if hasMoved then
 				return true
 			end
 		end
@@ -491,13 +557,13 @@ const function build(
 	source: string,
 	tree: Types.Tree<any, any, any, any, any>,
 	context: any,
-	options: Types.MachineOptions<any, any, any, any>?
+	options: Types.MachineOptions<any, any, any, any, any>?
 ): Self
 	if not Tree.isTree(tree) then
 		error(`SuperState.{source}: the tree must be made with tree.`, 4)
 	end
 
-	const given: Types.MachineOptions<any, any, any, any> = options or {}
+	const given: Types.MachineOptions<any, any, any, any, any> = options or {}
 	const maxMoves = given.maxMoves or DEFAULT_MAX_MOVES
 
 	if type(maxMoves) ~= "number" or maxMoves < 1 then
@@ -542,6 +608,17 @@ const function build(
 		fields.timeScale = given.timeScale
 	end
 
+	if given.trace ~= nil then
+		const isCount = type(given.trace) == "number"
+
+		if not isCount or given.trace < 1 then
+			error(`SuperState.{source}: 'trace' must be 1 or more.`, 4)
+		end
+
+		fields.traceLimit = given.trace
+		fields.trace = {}
+	end
+
 	return setmetatable(fields, Machine)
 end
 
@@ -549,7 +626,7 @@ end
 function Machine.new(
 	tree: Types.Tree<any, any, any, any, any>,
 	context: any,
-	options: Types.MachineOptions<any, any, any, any>?
+	options: Types.MachineOptions<any, any, any, any, any>?
 ): Types.Machine<any, any, any, any, any>
 	const self = build("new", tree, context, options)
 
@@ -950,7 +1027,7 @@ function Machine.restore(
 	tree: Types.Tree<any, any, any, any, any>,
 	context: any,
 	snapshot: Types.Snapshot<any, any>,
-	options: Types.MachineOptions<any, any, any, any>?
+	options: Types.MachineOptions<any, any, any, any, any>?
 ): Types.Machine<any, any, any, any, any>
 	const self = build("restore", tree, context, options)
 	const given: any = snapshot
@@ -1000,6 +1077,23 @@ function Machine.getRun(self: Self, name: any): Run?
 	const index = table.find(self.path, name)
 
 	return if index then self.runs[index] else nil
+end
+
+function Machine.getTrace(self: Self, count: number?): { TraceEntry }
+	const trace = self.trace
+
+	if not trace then
+		return {}
+	end
+
+	const first = if count then math.max(1, #trace - count + 1) else 1
+	const entries = {}
+
+	for index = first, #trace do
+		table.insert(entries, table.clone(trace[index]))
+	end
+
+	return entries
 end
 
 function Machine.getContext(self: Self): any

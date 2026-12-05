@@ -144,24 +144,41 @@ export type Snapshot<Name, Data> = {
 	remembered: { [Name]: Name }?,
 }
 
+--- One event or time-up the machine was given, kept by `trace` and told to `onEvent`.
+export type TraceEntry<Event, Name, Data> = {
+	--- The event, `nil` for a time-up.
+	event: Event?,
+	isTimeUp: boolean,
+	data: Data?,
+	--- The time of the event, or the end of the duration for a time-up.
+	at: number,
+	--- The state whose handler took it, `nil` when no state did.
+	handledBy: Name?,
+	hasMoved: boolean,
+}
+
 --- What the owner is told as the machine enters, leaves and moves.
-export type Hooks<Context, Name, Data> = {
+export type Hooks<Context, Event, Name, Data> = {
 	onEnter: ((context: Context, name: Name, run: RunInfo<Name, Data>) -> ())?,
 	onExit: ((context: Context, name: Name, run: RunInfo<Name, Data>) -> ())?,
 	onChanged: ((context: Context, path: { Name }, previousPath: { Name }, at: number) -> ())?,
+	--- After each event and time-up, with what happened to it.
+	onEvent: ((context: Context, entry: TraceEntry<Event, Name, Data>) -> ())?,
 }
 
 --- How a machine is made.
-export type MachineOptions<Context, Name, Data, Record = nil> = {
+export type MachineOptions<Context, Event, Name, Data, Record = nil> = {
 	--- The start time, 0 by default.
 	at: number?,
-	hooks: Hooks<Context, Name, Data>?,
+	hooks: Hooks<Context, Event, Name, Data>?,
 	--- Rolls `{ min, max }` durations, `math.random` by default.
 	random: Random?,
 	--- How many moves one `process` may make, so states that send each other back and forth cannot hang. 16 by default.
 	maxMoves: number?,
 	--- Where the entries of recorded states go, made by `history`.
 	history: History<Name, Record>?,
+	--- How many events and time-ups to keep for `getTrace`. None by default.
+	trace: number?,
 	--- How fast durations run: 2 halves them, 0.5 doubles them. 1 by default.
 	timeScale: number?,
 }
@@ -212,7 +229,10 @@ export type Machine<Context, Event, Name, Data, Record = nil> = {
 	getTree: (self: Machine<Context, Event, Name, Data, Record>) -> Tree<Context, Event, Name, Data, Record>,
 	--- The history given in its options.
 	getHistory: (self: Machine<Context, Event, Name, Data, Record>) -> History<Name, Record>?,
+	--- The last `count` events and time-ups (all kept by default), oldest first. Empty unless `trace` was given in the options.
+	getTrace: (self: Machine<Context, Event, Name, Data, Record>, count: number?) -> { TraceEntry<Event, Name, Data> },
 	--- Where the machine stands, as plain data for `restore`.
+
 	getSnapshot: (self: Machine<Context, Event, Name, Data, Record>) -> Snapshot<Name, Data>,
 }
 
@@ -241,14 +261,14 @@ export type Setup<Context, Event, Name, Data, Record = nil> = {
 	new: (
 		tree: Tree<Context, Event, Name, Data, Record>,
 		context: Context,
-		options: MachineOptions<Context, Name, Data, Record>?
+		options: MachineOptions<Context, Event, Name, Data, Record>?
 	) -> Machine<Context, Event, Name, Data, Record>,
 	--- A machine put back where a snapshot was taken, without running `onStart`, `record` or hooks. Each state's memory is made again.
 	restore: (
 		tree: Tree<Context, Event, Name, Data, Record>,
 		context: Context,
 		snapshot: Snapshot<Name, Data>,
-		options: MachineOptions<Context, Name, Data, Record>?
+		options: MachineOptions<Context, Event, Name, Data, Record>?
 	) -> Machine<Context, Event, Name, Data, Record>,
 	--- A history to give to `new`, keeping the last `limit` entries (16 by default).
 	history: (options: HistoryOptions<Name, Record>?) -> History<Name, Record>,

@@ -283,7 +283,60 @@ machine:getHistory(): History<Name, Record>?
 
 Returns the [history](/guide/history) given in its options, or `nil`.
 
+## Tracing
+
+When a machine does not do what you expect, the trace says why: each event and time-up, the state whose handler took it,
+and whether the machine moved. An event no state handles shows up with `handledBy = nil`. Keep the last entries with
+`options.trace`, or get each one as it happens with the [`onEvent`](#hooks) hook. A machine with neither does no work
+for it.
+
+::: code-group
+
+```luau [ServerScriptService/Debug.server.luau]
+const machine = S.new(CharacterStates.tree, context, {
+	trace = 32,
+})
+
+-- Later, when something looks wrong:
+for _, entry in machine:getTrace(10) do
+	print(entry.at, entry.event or "time up", entry.handledBy or "ignored", entry.hasMoved)
+end
+```
+
+:::
+
+### getTrace <Badge type="tip" text="Added in 0.1.0" />
+
+```luau
+machine:getTrace(count: number?): { TraceEntry<Event, Name, Data> }
+```
+
+Returns copies of the last `count` entries, or all of those kept, oldest first. Empty unless `options.trace` was given.
+
+### TraceEntry <Badge type="tip" text="Added in 0.1.0" />
+
+```luau
+type TraceEntry<Event, Name, Data> = {
+	event: Event?,
+	isTimeUp: boolean,
+	data: Data?,
+	at: number,
+	handledBy: Name?,
+	hasMoved: boolean,
+}
+```
+
+| Field | Description |
+| --- | --- |
+| `event` | The event sent, `nil` for a time-up. |
+| `isTimeUp` | Whether this was the end of a duration rather than an event. |
+| `data` | The event's data. |
+| `at` | The time of the event, or the end of the duration for a time-up. |
+| `handledBy` | The state whose handler took it, `nil` when no state did. |
+| `hasMoved` | Whether the machine moved. |
+
 ## Snapshots
+
 
 A snapshot is where a machine stands, as plain data: tables, strings, numbers and booleans. Send it through a
 `RemoteEvent` so a client can show the server's state, or save it and [restore](/guide/setup#restore) it later. It holds
@@ -352,13 +405,14 @@ type SnapshotRun<Name, Data> = {
 ### MachineOptions <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau
-type MachineOptions<Context, Name, Data, Record = nil> = {
+type MachineOptions<Context, Event, Name, Data, Record = nil> = {
 	at: number?,
-	hooks: Hooks<Context, Name, Data>?,
+	hooks: Hooks<Context, Event, Name, Data>?,
 	random: Random?,
 	maxMoves: number?,
 	history: History<Name, Record>?,
 	timeScale: number?,
+	trace: number?,
 }
 ```
 
@@ -370,15 +424,17 @@ type MachineOptions<Context, Name, Data, Record = nil> = {
 | `maxMoves` | `number?` | `16` | How many moves one `process` may make, so states that send each other back and forth cannot hang. |
 | `history` | [`History`](/guide/history)`?` | `nil` | Where the entries of recorded states go. Without one, nothing is recorded. |
 | `timeScale` | `number?` | `1` | How fast durations run. See [Pausing and slowing](#pausing-and-slowing). |
+| `trace` | `number?` | `nil` | How many events and time-ups to keep for [`getTrace`](#gettrace). None by default. |
 
 
 ### Hooks <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau
-type Hooks<Context, Name, Data> = {
+type Hooks<Context, Event, Name, Data> = {
 	onEnter: ((context: Context, name: Name, run: RunInfo<Name, Data>) -> ())?,
 	onExit: ((context: Context, name: Name, run: RunInfo<Name, Data>) -> ())?,
 	onChanged: ((context: Context, path: { Name }, previousPath: { Name }, at: number) -> ())?,
+	onEvent: ((context: Context, entry: TraceEntry<Event, Name, Data>) -> ())?,
 }
 ```
 
@@ -388,3 +444,5 @@ the state, or log.
 - `onEnter` — after a state's `onStart`, with the state's name and run.
 - `onExit` — after a state's `onEnd`, with the state's name and run.
 - `onChanged` — once after each move, with copies of the new and the previous path, and the time of the move.
+- `onEvent` — after each event and time-up, with a copy of its [trace entry](#traceentry): which state handled it, if
+  any, and whether the machine moved.

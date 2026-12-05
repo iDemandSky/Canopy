@@ -12,13 +12,14 @@ export type StateDefinition<Context, Event, Name, Data, Memory, Record> = Types.
 export type State<Context, Event, Name, Data, Record = nil> = Types.State<Context, Event, Name, Data, Record>
 export type TreeDefinition<Context, Event, Name, Data, Record = nil> = Types.TreeDefinition<Context, Event, Name, Data, Record>
 export type Tree<Context, Event, Name, Data, Record = nil> = Types.Tree<Context, Event, Name, Data, Record>
-export type Hooks<Context, Name, Data> = Types.Hooks<Context, Name, Data>
+export type Hooks<Context, Event, Name, Data> = Types.Hooks<Context, Event, Name, Data>
 export type HistoryEntry<Name, Record> = Types.HistoryEntry<Name, Record>
 export type HistoryOptions<Name = string, Record = nil> = Types.HistoryOptions<Name, Record>
 export type SnapshotRun<Name, Data> = Types.SnapshotRun<Name, Data>
 export type Snapshot<Name, Data> = Types.Snapshot<Name, Data>
+export type TraceEntry<Event, Name, Data> = Types.TraceEntry<Event, Name, Data>
 export type History<Name, Record> = Types.History<Name, Record>
-export type MachineOptions<Context, Name, Data, Record = nil> = Types.MachineOptions<Context, Name, Data, Record>
+export type MachineOptions<Context, Event, Name, Data, Record = nil> = Types.MachineOptions<Context, Event, Name, Data, Record>
 export type Machine<Context, Event, Name, Data, Record = nil> = Types.Machine<Context, Event, Name, Data, Record>
 export type MemoryBuilder<Context, Event, Name, Data, Memory, Record = nil> = Types.MemoryBuilder<Context, Event, Name, Data, Memory, Record>
 export type Setup<Context, Event, Name, Data, Record = nil> = Types.Setup<Context, Event, Name, Data, Record>
@@ -50,7 +51,7 @@ const builders = table.freeze({
 	new = function(
 		tree: Types.Tree<any, any, any, any, any>,
 		context: any,
-		options: Types.MachineOptions<any, any, any, any>?
+		options: Types.MachineOptions<any, any, any, any, any>?
 	)
 		return Machine.new(tree, context, options)
 	end,
@@ -58,7 +59,7 @@ const builders = table.freeze({
 		tree: Types.Tree<any, any, any, any, any>,
 		context: any,
 		snapshot: Types.Snapshot<any, any>,
-		options: Types.MachineOptions<any, any, any, any>?
+		options: Types.MachineOptions<any, any, any, any, any>?
 	)
 		return Machine.restore(tree, context, snapshot, options)
 	end,

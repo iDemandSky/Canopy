@@ -42,7 +42,7 @@ type Setup<Context, Event, Name, Data, Record = nil> = {
 	withMemory: <Memory>(factory: (context: Context, data: Data?) -> Memory) -> MemoryBuilder<Context, Event, Name, Data, Memory, Record>,
 	tree: (definition: TreeDefinition<Context, Event, Name, Data, Record>) -> Tree<Context, Event, Name, Data, Record>,
 	goTo: (target: Name, data: Data?) -> GoTo<Name, Data>,
-	new: (tree: Tree<Context, Event, Name, Data, Record>, context: Context, options: MachineOptions<Context, Name, Data, Record>?) -> Machine<Context, Event, Name, Data, Record>,
+	new: (tree: Tree<Context, Event, Name, Data, Record>, context: Context, options: MachineOptions<Context, Event, Name, Data, Record>?) -> Machine<Context, Event, Name, Data, Record>,
 	history: (options: HistoryOptions?) -> History<Name, Record>,
 }
 ```
@@ -177,7 +177,7 @@ Return `nil` instead to stay, or to pass an event on to the outer states.
 S.new(
 	tree: Tree<Context, Event, Name, Data, Record>, -- The tree to run
 	context: Context, -- The data shared by every state of this machine
-	options: MachineOptions<Context, Name, Data, Record>? -- The start time, hooks, random source, move limit and history
+	options: MachineOptions<Context, Event, Name, Data, Record>? -- The start time, hooks, random source, move limit and history
 ): Machine<Context, Event, Name, Data, Record>
 ```
 
@@ -192,6 +192,8 @@ Returns the started [`Machine`](/guide/machines).
 | <Badge type="danger" text="Error" /> | `options.maxMoves` is less than 1 | `SuperState.new: 'maxMoves' must be 1 or more.` |
 | <Badge type="danger" text="Error" /> | `options.history` was not made with `history` | `SuperState.new: 'history' must be made with history.` |
 | <Badge type="danger" text="Error" /> | `options.timeScale` is not more than 0 | `SuperState.new: 'timeScale' must be more than 0.` |
+| <Badge type="danger" text="Error" /> | `options.trace` is less than 1 | `SuperState.new: 'trace' must be 1 or more.` |
+
 
 ## restore <Badge type="tip" text="Added in 0.1.0" />
 
@@ -200,7 +202,7 @@ S.restore(
 	tree: Tree<Context, Event, Name, Data, Record>, -- The tree the snapshot was taken from
 	context: Context, -- The data shared by every state of this machine
 	snapshot: Snapshot<Name, Data>, -- What getSnapshot returned
-	options: MachineOptions<Context, Name, Data, Record>? -- As for new; the snapshot's time and time scale win
+	options: MachineOptions<Context, Event, Name, Data, Record>? -- As for new; the snapshot's time and time scale win
 ): Machine<Context, Event, Name, Data, Record>
 ```
 

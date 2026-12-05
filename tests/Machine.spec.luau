@@ -625,4 +625,108 @@ describe(
 	end
 )
 
+describe(
+	"trace",
+	function()
+		it(
+			"keeps each event and time-up with the state that handled it",
+			function()
+				const tree = S.tree({
+					initial = "outer",
+					states = {
+						outer = S.state({
+							initial = "inner",
+							on = {
+								hit = "hurt",
+							},
+							states = {
+								inner = S.state({}),
+							},
+						}),
+						hurt = S.state({
+							duration = 1,
+							onTimeUp = "outer",
+						}),
+					},
+				})
+				const machine = S.new(
+					tree,
+					{},
+					{
+						trace = 2,
+					}
+				)
+
+				machine:send("jump", nil, 0)
+				machine:send("hit", 4, 1)
+				machine:process(2)
+
+				const trace = machine:getTrace()
+
+				expect(#trace).toBe(2)
+				expect(trace[1].event).toBe("hit")
+				expect(trace[1].data).toBe(4)
+				expect(trace[1].handledBy).toBe("outer")
+				expect(trace[1].hasMoved).toBe(true)
+				expect(trace[2].isTimeUp).toBe(true)
+				expect(trace[2].at).toBe(2)
+				expect(trace[2].handledBy).toBe("hurt")
+				expect(#machine:getTrace(1)).toBe(1)
+			end
+		)
+
+		it(
+			"tells onEvent about an ignored event, and keeps nothing without trace",
+			function()
+				local seen: any = nil
+				const tree = S.tree({
+					initial = "a",
+					states = {
+						a = S.state({}),
+					},
+				})
+				const machine = S.new(
+					tree,
+					{},
+					{
+						hooks = {
+							onEvent = function(_, entry)
+								seen = entry
+							end,
+						},
+					}
+				)
+
+				machine:send("jump", nil, 3)
+				expect(seen.event).toBe("jump")
+				expect(seen.handledBy).toBe(nil)
+				expect(seen.hasMoved).toBe(false)
+				expect(#machine:getTrace()).toBe(0)
+			end
+		)
+
+		it(
+			"errors on a trace of less than 1",
+			function()
+				const tree = S.tree({
+					initial = "a",
+					states = {
+						a = S.state({}),
+					},
+				})
+
+				expect(function()
+					S.new(
+						tree,
+						{},
+						{
+							trace = 0,
+						}
+					)
+				end).toThrow("'trace' must be 1 or more")
+			end
+		)
+	end
+)
+
 return nil
