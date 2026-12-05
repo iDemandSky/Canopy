@@ -1,0 +1,8 @@
+{
+  "lint": { "*": false },
+    "languageMode": "strict",
+    "aliases": {
+        "Lest": ".lest/core",
+        "packages": "./Packages"
+    }
+}

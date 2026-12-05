@@ -1,0 +1,5 @@
+[settings]
+backend = "native"
+
+[suites.unit]
+include = ["tests/**/*.spec.luau"]

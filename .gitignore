@@ -13,3 +13,6 @@ dist/
 node_modules/
 docs/.vitepress/dist
 docs/.vitepress/cache
+
+# Lest
+.lest/
