@@ -51,13 +51,68 @@ leaves the machine where it is, with one warning per tree and name.
 machine:send(
 	event: Event, -- The event's name
 	data: Data?, -- Passed to a handler function, and to the states entered
-	at: number? -- The time of the event; the last process time by default
+	at: number?, -- The time of the event; the last process time by default
+	options: SendOptions? -- { buffer: number? }, to keep an event no state takes
 ): boolean
 ```
 
 Sends an event to the innermost state, then outwards until a state's [handler](/guide/states#handlers) takes it.
 Returns whether the machine moved. Called while the machine is moving, the event waits until the move has finished,
 and `send` returns `false`.
+
+With `options.buffer`, an event no state takes is kept for that many seconds and tried again. See
+[Buffering input](#buffering-input).
+
+| | Cause | Message |
+| --- | --- | --- |
+| <Badge type="danger" text="Error" /> | `options.buffer` is not a number of 0 or more | `SuperState: 'buffer' must be seconds, 0 or more.` |
+
+### Buffering input
+
+A player who presses attack a moment before the current attack ends expects the next one to come out. Send the input with
+a `buffer`, and an event no state takes, or one whose move a [cooldown](/guide/states#cooldowns) or
+[`canEnter`](/guide/states#entry-conditions) refuses, is kept and tried again:
+
+- after each move made by `send` or `goTo`, and
+- on each [`process`](#process), including in a [group](/guide/groups),
+
+until a state takes it, or `buffer` seconds after it was sent. The time is real time: pausing or slowing the machine does
+not stretch it.
+
+::: code-group
+
+```luau [StarterPlayerScripts/Input.client.luau]
+UserInputService.InputBegan:Connect(function(input, isProcessed)
+	if not isProcessed and input.UserInputType == Enum.UserInputType.MouseButton1 then
+		machine:send("attack", nil, os.clock(), {
+			buffer = 0.25,
+		})
+	end
+end)
+```
+
+:::
+
+One copy of each event is kept: sending it again with a buffer replaces the kept one, with the new data and expiry. A
+retry is [traced](#tracing) only when a state takes it. The buffer is left out of [snapshots](#snapshots), and
+[`stop`](#stop) clears it.
+
+### isBuffered <Badge type="tip" text="Added in 0.1.0" />
+
+```luau
+machine:isBuffered(event: Event): boolean
+```
+
+Returns whether `event` is kept, waiting to be tried again.
+
+### clearBuffer <Badge type="tip" text="Added in 0.1.0" />
+
+```luau
+machine:clearBuffer(event: Event?): ()
+```
+
+Drops `event` from the buffer, or every kept event when `event` is `nil`. Use it when an input should no longer count,
+such as when the player lets go of a held button.
 
 ### process <Badge type="tip" text="Added in 0.1.0" />
 

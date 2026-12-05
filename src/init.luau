@@ -28,6 +28,7 @@ export type MemoryBuilder<Context, Event, Name, Data, Memory, Record = nil> = Ty
 export type Setup<Context, Event, Name, Data, Record = nil> = Types.Setup<Context, Event, Name, Data, Record>
 export type Group<Context, Event, Name, Data, Record = nil> = Types.Group<Context, Event, Name, Data, Record>
 export type SetupOptions<Event> = Types.SetupOptions<Event>
+export type SendOptions = Types.SendOptions
 
 -- The builders behind every `setup`, checking `on` keys against its `events` and `tags` against its tags when it was given them. Their types come from `Setup`, filled in by the caller's type arguments.
 const function makeBuilders(checks: Tree.Checks?)

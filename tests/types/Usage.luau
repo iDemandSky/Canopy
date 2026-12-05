@@ -95,6 +95,16 @@ machine:send("landed")
 const _canMove: boolean = machine:hasTag("canMove")
 const _tags: { string } = machine:getTags()
 const _canLand: boolean = machine:canSend("landed", nil, 1)
+machine:send(
+	"moveStarted",
+	nil,
+	1,
+	{
+		buffer = 0.2,
+	}
+)
+const _isBuffered: boolean = machine:isBuffered("moveStarted")
+machine:clearBuffer()
 machine:goTo("free")
 
 const leaf: Name? = machine:getLeaf()

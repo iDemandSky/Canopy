@@ -1196,4 +1196,195 @@ describe(
 	end
 )
 
+describe(
+	"buffer",
+	function()
+		const function makeMachine()
+			const tree = S.tree({
+				initial = "attacking",
+				states = {
+					attacking = S.state({
+						duration = 0.5,
+						onTimeUp = "free",
+					}),
+					free = S.state({
+						on = {
+							attack = "attacking",
+							jump = "jumping",
+						},
+					}),
+					jumping = S.state({}),
+				},
+			})
+
+			return S.new(
+				tree,
+				{},
+				{
+					trace = 10,
+				}
+			)
+		end
+
+		it(
+			"keeps an event no state takes and sends it once a state takes it",
+			function()
+				const machine = makeMachine()
+
+				expect(
+					machine:send(
+						"attack",
+						nil,
+						0.2,
+						{
+							buffer = 0.5,
+						}
+					)
+				).toBe(false)
+				expect(machine:isBuffered("attack")).toBe(true)
+				expect(machine:process(0.3)).toBe(false)
+				expect(#machine:getTrace()).toBe(1)
+
+				-- The time-up moves to `free`, and the kept attack moves back to `attacking`.
+				machine:process(0.6)
+				expect(machine:getLeaf()).toBe("attacking")
+				expect(machine:isBuffered("attack")).toBe(false)
+
+				const last = machine:getTrace()[#machine:getTrace()]
+
+				expect(last.event).toBe("attack")
+				expect(last.hasMoved).toBe(true)
+			end
+		)
+
+		it(
+			"drops an event once its buffer has run out",
+			function()
+				const machine = makeMachine()
+
+				machine:send(
+					"attack",
+					nil,
+					0,
+					{
+						buffer = 0.2,
+					}
+				)
+				machine:process(0.3)
+				expect(machine:isBuffered("attack")).toBe(false)
+				machine:process(0.6)
+				expect(machine:getLeaf()).toBe("free")
+			end
+		)
+
+		it(
+			"keeps one copy of each event, and tries them after a goTo",
+			function()
+				const machine = makeMachine()
+
+				machine:send(
+					"jump",
+					1,
+					0,
+					{
+						buffer = 1,
+					}
+				)
+				machine:send(
+					"jump",
+					2,
+					0,
+					{
+						buffer = 1,
+					}
+				)
+				machine:send(
+					"attack",
+					nil,
+					0,
+					{
+						buffer = 1,
+					}
+				)
+				machine:clearBuffer("attack")
+				expect(machine:isBuffered("attack")).toBe(false)
+				expect(machine:goTo("free", nil, 0.1)).toBe(true)
+				expect(machine:getLeaf()).toBe("jumping")
+				expect(machine:getRun("jumping").data).toBe(2)
+			end
+		)
+
+		it(
+			"polls while an event is kept, in a group too",
+			function()
+				const tree = S.tree({
+					initial = "free",
+					states = {
+						free = S.state({
+							on = {
+								attack = "attacking",
+							},
+						}),
+						attacking = S.state({
+							canEnter = function(context)
+								return context.isReady
+							end,
+						}),
+					},
+				})
+				const context = {
+					isReady = false,
+				}
+				const machine = S.new(tree, context)
+				const group = S.group()
+
+				group:add(machine)
+				machine:send(
+					"attack",
+					nil,
+					0,
+					{
+						buffer = 5,
+					}
+				)
+				expect(group:process(1)).toBe(0)
+
+				context.isReady = true
+				group:process(2)
+				expect(machine:getLeaf()).toBe("attacking")
+				expect(machine:isBuffered("attack")).toBe(false)
+
+				machine:send(
+					"attack",
+					nil,
+					2,
+					{
+						buffer = 5,
+					}
+				)
+				machine:clearBuffer()
+				expect(machine:isBuffered("attack")).toBe(false)
+			end
+		)
+
+		it(
+			"errors on a buffer that is not seconds",
+			function()
+				const machine = makeMachine()
+
+				expect(function()
+					machine:send(
+						"attack",
+						nil,
+						nil,
+						{
+							buffer = -1,
+						}
+					)
+				end).toThrow("'buffer' must be seconds, 0 or more")
+			end
+		)
+	end
+)
+
 return nil

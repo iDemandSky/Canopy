@@ -179,6 +179,12 @@ export type Hooks<Context, Event, Name, Data> = {
 }
 
 --- How a machine is made.
+--- How `send` treats an event no state takes.
+export type SendOptions = {
+	--- Seconds to keep the event and try it again, after each move and on each `process`, until a state takes it. Sending the same event again replaces the kept one.
+	buffer: number?,
+}
+
 export type MachineOptions<Context, Event, Name, Data, Record = nil> = {
 	--- The start time, 0 by default.
 	at: number?,
@@ -201,7 +207,17 @@ export type Machine<Context, Event, Name, Data, Record = nil> = {
 	--- Runs time-ups and `onProcess` until nothing changes. Returns whether the machine moved.
 	process: (self: Machine<Context, Event, Name, Data, Record>, now: number) -> boolean,
 	--- Sends an event to the innermost state, then outwards until one handles it. Returns whether the machine moved.
-	send: (self: Machine<Context, Event, Name, Data, Record>, event: Event, data: Data?, at: number?) -> boolean,
+	send: (
+		self: Machine<Context, Event, Name, Data, Record>,
+		event: Event,
+		data: Data?,
+		at: number?,
+		options: SendOptions?
+	) -> boolean,
+	--- Whether `event` is kept in the buffer, to be tried again.
+	isBuffered: (self: Machine<Context, Event, Name, Data, Record>, event: Event) -> boolean,
+	--- Drops `event` from the buffer, or every kept event.
+	clearBuffer: (self: Machine<Context, Event, Name, Data, Record>, event: Event?) -> (),
 	--- Moves to `target` at once. Returns `false` for a state the tree does not have.
 	goTo: (self: Machine<Context, Event, Name, Data, Record>, target: Name, data: Data?, at: number?) -> boolean,
 	--- Freezes every duration and skips `process` until `resume`. Events and goTos still work.

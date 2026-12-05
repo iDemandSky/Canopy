@@ -24,7 +24,16 @@ const Machine = {}
 Machine.__index = Machine
 
 -- A `send` or `goTo` called while the machine moves, run once it has finished.
-type Queued = { event: any?, target: string?, data: any, at: number }
+type Queued = {
+	event: any?,
+	target: string?,
+	data: any,
+	at: number,
+	buffer: number?,
+}
+
+-- An event no state took, sent with a `buffer`, tried again until `expiresAt`.
+type Buffered = { event: any, data: any, expiresAt: number }
 
 type Fields = {
 	identifier: Identifier.MachineIdentifier,
@@ -65,6 +74,8 @@ type Fields = {
 	group: any?,
 	-- The next cue of each run whose state has a timeline with cues left. Made by the first state entered with one.
 	cueOf: { [Run]: NextCue }?,
+	-- The events kept to try again, oldest first. Made by the first event kept.
+	buffer: { Buffered }?,
 }
 
 type TraceEntry = Types.TraceEntry<any, string, any>
@@ -465,6 +476,31 @@ const function note(self: Self, entry: TraceEntry)
 	end
 end
 
+-- Keeps `event` to try again until `expiresAt`, in place of an earlier copy of it.
+const function keep(self: Self, event: any, data: any, expiresAt: number)
+	const kept = self.buffer or {}
+
+	self.buffer = kept
+
+	for index, entry in kept do
+		if entry.event == event then
+			table.remove(kept, index)
+
+			break
+		end
+	end
+
+	table.insert(
+		kept,
+		{
+			event = event,
+			data = data,
+			expiresAt = expiresAt,
+		}
+	)
+	self.isStale = true
+end
+
 const function pickEvent(state: State, event: any): any
 	const on = state.on
 
@@ -475,8 +511,12 @@ const function pickTimeUp(state: State, _: any): any
 	return state.onTimeUp
 end
 
-const function sendEvent(self: Self, event: any, data: any, at: number): boolean
+const function sendEvent(self: Self, event: any, data: any, at: number, keepFor: number?): boolean
 	const hasMoved, handledBy = dispatch(self, pickEvent, event, data, at, #self.path)
+
+	if handledBy == nil and keepFor and keepFor > 0 then
+		keep(self, event, data, at + keepFor)
+	end
 
 	if handledBy == nil then
 		checkEvent(self, event)
@@ -515,7 +555,7 @@ const function flush(self: Self)
 		self.isBusy = true
 
 		if queued.event ~= nil then
-			sendEvent(self, queued.event, queued.data, queued.at)
+			sendEvent(self, queued.event, queued.data, queued.at, queued.buffer)
 		else
 			transition(self, queued.target :: string, queued.data, queued.at)
 		end
@@ -524,7 +564,65 @@ const function flush(self: Self)
 	end
 end
 
--- One step of `process`: the first time up, then the first `onProcess` that returns a `goTo`, outermost first.
+-- Tries the kept events again at `at`, oldest first, dropping those that expired. One that a state takes leaves the buffer, and is traced then; one that is passed on again is not traced.
+const function retryBuffer(self: Self, at: number)
+	const kept = self.buffer
+
+	if not kept or #kept == 0 then
+		return
+	end
+
+	local index = 1
+
+	while index <= #kept and not self.hasStopped do
+		const entry = kept[index]
+
+		if at > entry.expiresAt then
+			table.remove(kept, index)
+			self.isStale = true
+
+			continue
+		end
+
+		self.isBusy = true
+
+		const hasMoved, handledBy = dispatch(self, pickEvent, entry.event, entry.data, at, #self.path)
+
+		self.isBusy = false
+
+		if handledBy == nil then
+			index = (table.find(kept, entry) or index - 1) + 1
+
+			continue
+		end
+
+		const position = table.find(kept, entry)
+
+		if position then
+			table.remove(kept, position)
+		end
+
+		self.isStale = true
+
+		if isTracing(self) then
+			note(
+				self,
+				{
+					event = entry.event,
+					isTimeUp = false,
+					data = entry.data,
+					at = at,
+					handledBy = handledBy,
+					hasMoved = hasMoved,
+				}
+			)
+		end
+
+		flush(self)
+		index = 1
+	end
+end
+
 -- Runs the cues due by `limit`, each state's in order of time, outermost state first. A `send` or `goTo` from a cue waits until `step` returns, as from any state function, so every cue due runs first.
 const function runCues(self: Self, limit: number)
 	const cueOf = self.cueOf
@@ -575,6 +673,7 @@ const function firstEnd(self: Self): number
 	return first
 end
 
+-- One step of `process`: the cues due, the first time up, then the first `onProcess` that returns a `goTo`, outermost first.
 const function step(self: Self, now: number): boolean
 	if self.cueOf then
 		runCues(self, math.min(now, firstEnd(self)))
@@ -671,6 +770,12 @@ const function refresh(self: Self)
 				end
 			end
 		end
+	end
+
+	const kept = self.buffer
+
+	if kept and #kept > 0 then
+		isPolling = true
 	end
 
 	self.nextEndsAt = nextEndsAt
@@ -863,6 +968,10 @@ function Machine.process(self: Self, now: number): boolean
 		end
 	end
 
+	if self.buffer then
+		retryBuffer(self, now)
+	end
+
 	if self.isStale then
 		refresh(self)
 	end
@@ -870,7 +979,24 @@ function Machine.process(self: Self, now: number): boolean
 	return moves > 0
 end
 
-function Machine.send(self: Self, event: any, data: any?, at: number?): boolean
+const function isValidBuffer(keepFor: any): boolean
+	if type(keepFor) ~= "number" then
+		return false
+	end
+
+	const isPositive = keepFor >= 0
+	const isFinite = keepFor < math.huge
+
+	return isPositive and isFinite
+end
+
+function Machine.send(self: Self, event: any, data: any?, at: number?, options: Types.SendOptions?): boolean
+	const keepFor = if options then options.buffer else nil
+
+	if keepFor ~= nil and not isValidBuffer(keepFor) then
+		error("SuperState: 'buffer' must be seconds, 0 or more.", 2)
+	end
+
 	if self.hasStopped then
 		return false
 	end
@@ -887,6 +1013,7 @@ function Machine.send(self: Self, event: any, data: any?, at: number?): boolean
 				event = event,
 				data = data,
 				at = time,
+				buffer = keepFor,
 			}
 		)
 
@@ -895,9 +1022,15 @@ function Machine.send(self: Self, event: any, data: any?, at: number?): boolean
 
 	self.isBusy = true
 
-	const hasMoved = sendEvent(self, event, data, time)
+	const hasMoved = sendEvent(self, event, data, time, keepFor)
 
 	self.isBusy = false
+	flush(self)
+
+	if hasMoved and self.buffer then
+		retryBuffer(self, time)
+	end
+
 	settle(self)
 
 	return hasMoved
@@ -931,6 +1064,12 @@ function Machine.goTo(self: Self, target: any, data: any?, at: number?): boolean
 	const hasMoved = transition(self, target, data, time)
 
 	self.isBusy = false
+	flush(self)
+
+	if hasMoved and self.buffer then
+		retryBuffer(self, time)
+	end
+
 	settle(self)
 
 	return hasMoved
@@ -1110,9 +1249,43 @@ function Machine.stop(self: Self)
 		table.clear(self.queue)
 	end
 
+	self.buffer = nil
+
 	while #self.path > 0 do
 		exitLast(self, self.time)
 	end
+end
+
+function Machine.isBuffered(self: Self, event: any): boolean
+	for _, entry in self.buffer or {} do
+		if entry.event == event then
+			return true
+		end
+	end
+
+	return false
+end
+
+function Machine.clearBuffer(self: Self, event: any?)
+	const kept = self.buffer
+
+	if not kept then
+		return
+	end
+
+	if event == nil then
+		table.clear(kept)
+	else
+		for index, entry in kept do
+			if entry.event == event then
+				table.remove(kept, index)
+
+				break
+			end
+		end
+	end
+
+	refresh(self)
 end
 
 function Machine.isIn(self: Self, name: any): boolean
