@@ -1,3 +1,5 @@
+.vscode
+
 # Packages installed by Embr
 Packages/
 .ember-patch/
