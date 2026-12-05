@@ -260,7 +260,7 @@ describe(
 				machine:process(0.5)
 				expect(machine:goTo("dashing", nil, 1)).toBe(false)
 				expect(machine:getLeaf()).toBe("walking")
-				expect(machine:canSend("dash", 1)).toBe(true)
+				expect(machine:canSend("dash", nil, 1)).toBe(true)
 
 				machine:resetCooldown("dashing")
 				expect(machine:goTo("dashing", nil, 1)).toBe(true)
@@ -966,6 +966,98 @@ describe(
 						tags = { 5 } :: any,
 					})
 				end).toThrow("'tags' must be a list")
+			end
+		)
+	end
+)
+
+describe(
+	"canEnter",
+	function()
+		const function makeMachine()
+			const tree = S.tree({
+				initial = "free",
+				states = {
+					free = S.state({
+						on = {
+							attack = "attacking",
+							cast = "casting",
+						},
+					}),
+					attacking = S.state({
+						canEnter = function(context)
+							return context.stamina > 0
+						end,
+						on = {
+							attack = "attacking",
+						},
+					}),
+					casting = S.state({
+						initial = "channel",
+						states = {
+							channel = S.state({
+								canEnter = function(context, spell)
+									return context.mana >= (spell or 0)
+								end,
+							}),
+						},
+					}),
+				},
+			})
+
+			return S.new(
+				tree,
+				{
+					stamina = 0,
+					mana = 5,
+				}
+			)
+		end
+
+		it(
+			"refuses a move into a state that says no, passing the event on",
+			function()
+				const machine = makeMachine()
+
+				expect(machine:canSend("attack")).toBe(false)
+				expect(machine:send("attack")).toBe(false)
+				expect(machine:goTo("attacking")).toBe(false)
+				expect(machine:getLeaf()).toBe("free")
+
+				machine:getContext().stamina = 1
+				expect(machine:canSend("attack")).toBe(true)
+				expect(machine:send("attack")).toBe(true)
+				expect(machine:getLeaf()).toBe("attacking")
+			end
+		)
+
+		it(
+			"checks re-entry and children entered by initial, with the move's data",
+			function()
+				const machine = makeMachine()
+
+				machine:getContext().stamina = 1
+				machine:send("attack")
+				machine:getContext().stamina = 0
+				expect(machine:send("attack")).toBe(false)
+
+				machine:goTo("free")
+				expect(machine:canSend("cast", 10)).toBe(false)
+				expect(machine:send("cast", 10)).toBe(false)
+				expect(machine:canSend("cast", 3)).toBe(true)
+				expect(machine:send("cast", 3)).toBe(true)
+				expect(machine:getLeaf()).toBe("channel")
+			end
+		)
+
+		it(
+			"errors when canEnter is not a function",
+			function()
+				expect(function()
+					S.state({
+						canEnter = true :: any,
+					})
+				end).toThrow("'canEnter' must be a function")
 			end
 		)
 	end

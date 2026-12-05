@@ -40,6 +40,7 @@ type StateDefinition<Context, Event, Name, Data, Memory, Record> = {
 	record: ((context: Context, run: Run<Name, Data, Memory>) -> Record)?,
 	remember: boolean?,
 	cooldown: number?,
+	canEnter: ((context: Context, data: Data?) -> boolean)?,
 	tags: { string }?,
 }
 ```
@@ -57,6 +58,7 @@ type StateDefinition<Context, Event, Name, Data, Memory, Record> = {
 | `record` | `(context, run) -> Record` | `nil` | Adds each entry to the machine's [history](/guide/history#recording-a-state). |
 | `remember` | `boolean?` | `false` | Enters the child it was last in, rather than `initial`. See [Remembering a child](#remembering-a-child). |
 | `cooldown` | `number?` | `nil` | Seconds after leaving before it can be entered again. See [Cooldowns](#cooldowns). |
+| `canEnter` | `(context, data) -> boolean` | `nil` | Whether the state may be entered. See [Entry conditions](#entry-conditions). |
 | `tags` | `{ string }?` | `nil` | Names the state, and every state inside it, has. See [Tags](#tags). |
 
 The functions get:
@@ -206,6 +208,43 @@ const dashing = S.state({
 ```
 
 :::
+
+## Entry conditions
+
+A state's `canEnter` decides whether it may be entered, from the context and the data the move carries. A move it
+refuses is refused as a [cooldown](#cooldowns) refuses one: nothing changes, an event passes on to the outer states,
+and `goTo` returns `false`. Use it for a cost or a requirement that lives in the context, such as stamina for an attack
+or a target in range.
+
+It runs for every state the move would enter, including the children entered by `initial` and the state the machine is
+already in when the move enters it again. It also runs from [`canSend`](/guide/machines#cansend), so it should only read,
+not change anything.
+
+::: code-group
+
+```luau [ReplicatedStorage/CharacterStates.luau]
+const free = S.state({
+	on = {
+		-- Without stamina the attack is refused, and `free` stays.
+		attack = "attacking",
+	},
+})
+
+const attacking = S.state({
+	canEnter = function(context)
+		return context.stamina >= 10
+	end,
+	onStart = function(context)
+		context.stamina -= 10
+	end,
+})
+```
+
+:::
+
+| | Cause | Message |
+| --- | --- | --- |
+| <Badge type="danger" text="Error" /> | `canEnter` is not a function | `SuperState.state: 'canEnter' must be a function.` |
 
 ## Tags
 

@@ -264,7 +264,7 @@ return function(target: Frame)
 		end
 
 		for event, button in buttonOf do
-			button.BackgroundTransparency = if machine:canSend(event :: any, now) then 0 else 0.7
+			button.BackgroundTransparency = if machine:canSend(event :: any, nil, now) then 0 else 0.7
 		end
 
 		const lines = {

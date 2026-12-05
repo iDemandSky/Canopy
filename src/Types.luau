@@ -63,6 +63,8 @@ export type StateDefinition<Context, Event, Name, Data, Memory, Record> = {
 	remember: boolean?,
 	--- Seconds after leaving before it can be entered again. A refused move passes the event to the outer states.
 	cooldown: number?,
+	--- Whether the state may be entered, given what the move carries. A refused move passes the event to the outer states, as a cooldown does.
+	canEnter: ((context: Context, data: Data?) -> boolean)?,
 	--- Names this state, and every state inside it, answers `true` to in `hasTag`, such as `"canMove"`.
 	tags: { string }?,
 }
@@ -210,8 +212,8 @@ export type Machine<Context, Event, Name, Data, Record = nil> = {
 	stop: (self: Machine<Context, Event, Name, Data, Record>) -> (),
 	--- Whether the machine is in `name`, or in a state inside it.
 	isIn: (self: Machine<Context, Event, Name, Data, Record>, name: Name) -> boolean,
-	--- Whether a state the machine is in has a handler for `event`, without sending it. A handler function counts even though it may pass the event on; a move to a state cooling down at `at` does not.
-	canSend: (self: Machine<Context, Event, Name, Data, Record>, event: Event, at: number?) -> boolean,
+	--- Whether a state the machine is in has a handler for `event`, without sending it. A handler function counts even though it may pass the event on; a move that a cooldown at `at`, or a `canEnter` given `data`, would refuse does not.
+	canSend: (self: Machine<Context, Event, Name, Data, Record>, event: Event, data: Data?, at: number?) -> boolean,
 	--- Whether `name` was left less than its `cooldown` ago, at `at` (the last process time by default).
 	isCoolingDown: (self: Machine<Context, Event, Name, Data, Record>, name: Name, at: number?) -> boolean,
 	--- When `name` could be entered again after it was last left, even if that time has passed. `nil` when it has no cooldown, was never left, is being run or was reset.

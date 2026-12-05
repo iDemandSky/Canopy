@@ -29,6 +29,7 @@ export type BuiltState = {
 	record: ((any, any) -> any)?,
 	remember: boolean?,
 	cooldown: number?,
+	canEnter: ((any, any) -> boolean)?,
 	tags: { string }?,
 	memory: MemoryFactory?,
 }
@@ -40,8 +41,8 @@ export type BuiltTree = {
 	states: { [string]: BuiltState },
 	stateOf: { [string]: BuiltState },
 	pathOf: { [string]: { string } },
-	-- Whether any state has a `cooldown`, so a move in a tree without one skips the check.
-	hasCooldowns: boolean,
+	-- Whether any state has a `cooldown` or `canEnter`, so a move in a tree without one skips the checks.
+	hasEntryChecks: boolean,
 	-- Whether any state remembers its child, so leaving a state in a tree without one skips the check.
 	hasRemember: boolean,
 	-- The events given to the setup that built the tree, so `send` can warn about another. `nil` without them.
@@ -65,6 +66,7 @@ const FIELDS: { [string]: string } = table.freeze({
 	onEnd = "function",
 	record = "function",
 	remember = "boolean",
+	canEnter = "function",
 	tags = "table",
 }) :: any
 
@@ -325,7 +327,7 @@ function api.tree(definition: TreeDefinition, checks: Checks?): BuiltTree
 		error("SuperState.tree: 'initial' must be one of the outermost states.", 3)
 	end
 
-	local hasCooldowns = false
+	local hasEntryChecks = false
 	local hasRemember = false
 	const tagsOf: { [string]: { [string]: boolean } } = {}
 
@@ -344,8 +346,8 @@ function api.tree(definition: TreeDefinition, checks: Checks?): BuiltTree
 	for name, state in stateOf do
 		const children = state.states
 
-		if state.cooldown then
-			hasCooldowns = true
+		if state.cooldown or state.canEnter then
+			hasEntryChecks = true
 		end
 
 		if state.remember and not children then
@@ -384,7 +386,7 @@ function api.tree(definition: TreeDefinition, checks: Checks?): BuiltTree
 			states = table.freeze(table.clone(definition.states)),
 			stateOf = table.freeze(stateOf),
 			pathOf = table.freeze(pathOf),
-			hasCooldowns = hasCooldowns,
+			hasEntryChecks = hasEntryChecks,
 			hasRemember = hasRemember,
 			events = if checks then checks.events else nil,
 			tags = if checks then checks.tags else nil,

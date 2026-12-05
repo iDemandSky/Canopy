@@ -35,6 +35,12 @@ const tree = S.tree({
 	initial = "free",
 	states = {
 		free = S.state({
+			canEnter = function(context, data)
+				const health: number = context.health
+				const target: Model? = data
+
+				return health > 0 and target == nil
+			end,
 			tags = {
 				"canMove",
 			},
@@ -82,6 +88,7 @@ machine:send("landed")
 
 const _canMove: boolean = machine:hasTag("canMove")
 const _tags: { string } = machine:getTags()
+const _canLand: boolean = machine:canSend("landed", nil, 1)
 machine:goTo("free")
 
 const leaf: Name? = machine:getLeaf()

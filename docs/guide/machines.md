@@ -92,7 +92,8 @@ machine:goTo(
 ```
 
 Moves the machine to `target` at once, as a returned `goTo` would. Returns `false` when the tree has no state named
-`target`. Called while the machine is moving, the move waits until the current one has finished, and `goTo` returns
+`target`, or when a state it would enter is [cooling down](/guide/states#cooldowns) or
+[refuses the move](/guide/states#entry-conditions). Called while the machine is moving, the move waits until the current one has finished, and `goTo` returns
 whether the tree has `target`.
 
 | | Cause | Message |
@@ -217,14 +218,20 @@ Returns the tags of every state on the active path, sorted, in a new list.
 ### canSend <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau
-machine:canSend(event: Event, at: number?): boolean
+machine:canSend(
+	event: Event,
+	data: Data?, -- What the event would carry, passed to each canEnter
+	at: number? -- The time to check cooldowns at; the last process time by default
+): boolean
 ```
 
-Returns whether a state the machine is in has a handler for `event`, without sending it or running anything. Use it to
-grey out a button, or to keep an input buffered until the machine can take it. A handler function counts, even though it
-may return `nil` and pass the event on, because finding out would mean calling it. A handler naming a state that is
-[cooling down](/guide/states#cooldowns) at `at`, the last process time by default, does not count. A stopped machine
-returns `false`.
+Returns whether a state the machine is in has a handler for `event`, without sending it. Use it to grey out a button,
+or to keep an input buffered until the machine can take it. A handler function counts, even though it may return `nil`
+and pass the event on, because finding out would mean calling it. A handler naming a state that a move would not enter,
+because it is [cooling down](/guide/states#cooldowns) at `at` or its [`canEnter`](/guide/states#entry-conditions)
+refuses `data`, does not count. A stopped machine returns `false`.
+
+`canSend` runs each `canEnter` on the way, so keep them free of side effects.
 
 
 

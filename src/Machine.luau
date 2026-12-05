@@ -269,13 +269,7 @@ const function childToEnter(self: Self, name: string): string?
 end
 
 -- Whether `name` cannot be entered at `at` because of its cooldown. A state the machine is in would be left and entered again, which its cooldown refuses.
-const function isCoolingDown(self: Self, name: string, at: number): boolean
-	const cooldown = self.tree.stateOf[name].cooldown
-
-	if not cooldown then
-		return false
-	end
-
+const function isCoolingDown(self: Self, cooldown: number, name: string, at: number): boolean
 	if table.find(self.path, name) then
 		return cooldown > 0
 	end
@@ -286,10 +280,24 @@ const function isCoolingDown(self: Self, name: string, at: number): boolean
 	return endsAt ~= nil and at < endsAt
 end
 
--- Whether a move to `target` would enter a state that is cooling down. Only called for a tree with cooldowns.
-const function isRefused(self: Self, target: string, targetPath: { string }, shared: number, at: number): boolean
+-- Whether `name` cannot be entered with `data` at `at`: it is cooling down, or its `canEnter` says no.
+const function isBlocked(self: Self, name: string, data: any, at: number): boolean
+	const state: State = self.tree.stateOf[name]
+	const cooldown = state.cooldown
+
+	if cooldown and isCoolingDown(self, cooldown, name, at) then
+		return true
+	end
+
+	const canEnter = state.canEnter
+
+	return canEnter ~= nil and not canEnter(self.context, data)
+end
+
+-- Whether a move to `target` would enter a state that is blocked. Only called for a tree with entry checks.
+const function isRefused(self: Self, target: string, targetPath: { string }, shared: number, data: any, at: number): boolean
 	for index = shared + 1, #targetPath do
-		if isCoolingDown(self, targetPath[index], at) then
+		if isBlocked(self, targetPath[index], data, at) then
 			return true
 		end
 	end
@@ -297,7 +305,7 @@ const function isRefused(self: Self, target: string, targetPath: { string }, sha
 	local child = childToEnter(self, target)
 
 	while child do
-		if isCoolingDown(self, child, at) then
+		if isBlocked(self, child, data, at) then
 			return true
 		end
 
@@ -307,7 +315,7 @@ const function isRefused(self: Self, target: string, targetPath: { string }, sha
 	return false
 end
 
--- Leaves the states below the shared part of both paths, then enters down to the target and its initial or remembered children. Returns whether it moved, and whether a cooldown refused the move.
+-- Leaves the states below the shared part of both paths, then enters down to the target and its initial or remembered children. Returns whether it moved, and whether a cooldown or `canEnter` refused the move.
 const function transition(self: Self, target: string, data: any, at: number): (boolean, boolean)
 	const targetPath: { string }? = self.tree.pathOf[target]
 
@@ -319,7 +327,7 @@ const function transition(self: Self, target: string, data: any, at: number): (b
 
 	const shared = countShared(self, targetPath)
 
-	if self.tree.hasCooldowns and isRefused(self, target, targetPath, shared, at) then
+	if self.tree.hasEntryChecks and isRefused(self, target, targetPath, shared, data, at) then
 		return false, true
 	end
 
@@ -351,7 +359,7 @@ const function transition(self: Self, target: string, data: any, at: number): (b
 	return true, false
 end
 
--- Runs one handler. Returns whether it moved the machine, and whether it handled the event (a function returning `nil`, or a move a cooldown refuses, passes it on).
+-- Runs one handler. Returns whether it moved the machine, and whether it handled the event (a function returning `nil`, or a move a cooldown or `canEnter` refuses, passes it on).
 const function handle(self: Self, handler: any, run: Run, data: any, at: number): (boolean, boolean)
 	self.isStale = true
 
@@ -839,15 +847,15 @@ function Machine.goTo(self: Self, target: any, data: any?, at: number?): boolean
 	return hasMoved
 end
 
--- Whether a move to `target` at `at` is one a cooldown refuses.
-const function isTargetRefused(self: Self, target: string, at: number): boolean
+-- Whether a move to `target` with `data` at `at` is one a cooldown or `canEnter` refuses.
+const function isTargetRefused(self: Self, target: string, data: any, at: number): boolean
 	const targetPath = self.tree.pathOf[target]
 
-	if not targetPath or not self.tree.hasCooldowns then
+	if not targetPath or not self.tree.hasEntryChecks then
 		return false
 	end
 
-	return isRefused(self, target, targetPath, countShared(self, targetPath), at)
+	return isRefused(self, target, targetPath, countShared(self, targetPath), data, at)
 end
 
 function Machine.isCoolingDown(self: Self, name: any, at: number?): boolean
@@ -1010,7 +1018,7 @@ function Machine.isIn(self: Self, name: any): boolean
 	return table.find(self.path, name) ~= nil
 end
 
-function Machine.canSend(self: Self, event: any, at: number?): boolean
+function Machine.canSend(self: Self, event: any, data: any?, at: number?): boolean
 	if self.hasStopped then
 		return false
 	end
@@ -1019,7 +1027,7 @@ function Machine.canSend(self: Self, event: any, at: number?): boolean
 		const handler = pickEvent(self.tree.stateOf[self.path[index]], event)
 		const isTarget = type(handler) == "string"
 
-		if isTarget and isTargetRefused(self, handler, at or self.time) then
+		if isTarget and isTargetRefused(self, handler, data, at or self.time) then
 			continue
 		end
 
