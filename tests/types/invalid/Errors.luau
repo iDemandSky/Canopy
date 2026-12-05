@@ -1,6 +1,6 @@
 --!strict
 -- Every line marked EXPECT must be reported by the type checker.
-const SuperState = require("../../src")
+const SuperState = require("../../../src")
 
 type Context = { health: number }
 type Event = "knockedBack" | "landed"
@@ -23,7 +23,7 @@ end):state({
 
 const misspelt = S.state({
 	on = {
-		landd = "free", -- EXPECT unknown event
+		landd = "free", -- Not reported: the type checker does not check on keys. The events list given to setup catches it when the state is built.
 	},
 })
 

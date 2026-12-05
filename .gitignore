@@ -16,3 +16,6 @@ docs/.vitepress/cache
 
 # Lest
 .lest/
+
+# Roblox type definitions downloaded by typecheck
+.luau-lsp/

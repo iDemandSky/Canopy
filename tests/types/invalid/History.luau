@@ -1,6 +1,6 @@
 --!strict
 -- A combo: three skills in a row make the next one its ultimate form. Lines marked EXPECT must be reported.
-const SuperState = require("../../src")
+const SuperState = require("../../../src")
 
 type Skill = "slash" | "kick" | "burst"
 type Context = { history: SuperState.History<Name, Skill> }
