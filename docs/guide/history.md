@@ -78,10 +78,19 @@ respawn, when the character gets a new machine.
 
 - `options` — a table with:
   - `limit: number?` — how many entries it keeps, dropping the oldest. `16` by default.
+  - `entries: { HistoryEntry<Name, Record> }?` — entries to start with, oldest first, such as those
+    [`getEntries`](#getentries) returned on the server, to go with a [restored](/guide/setup#restore) machine. Each is
+    copied, and only the last `limit` are kept.
+
+A restored machine does not link its current state to the entry for it, so that entry's `leftAt` stays `nil` when the
+state is left.
 
 | | Cause | Message |
 | --- | --- | --- |
 | <Badge type="danger" text="Error" /> | `limit` is less than 1 | `SuperState.history: 'limit' must be 1 or more.` |
+| <Badge type="danger" text="Error" /> | `entries` is not a table | `SuperState.history: 'entries' must be a list of entries.` |
+| <Badge type="danger" text="Error" /> | An entry has no number `enteredAt` | `SuperState.history: each of 'entries' needs a number 'enteredAt'.` |
+
 
 ::: code-group
 

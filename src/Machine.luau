@@ -486,25 +486,26 @@ const function isTimed(run: Run): boolean
 	return isFinite and not run.isTimeUp
 end
 
---- A started machine in the tree's `initial` state and its initial children.
-function Machine.new(
+-- A machine in no state yet, with its options checked. `source` names the builder in errors.
+const function build(
+	source: string,
 	tree: Types.Tree<any, any, any, any, any>,
 	context: any,
 	options: Types.MachineOptions<any, any, any, any>?
-): Types.Machine<any, any, any, any, any>
+): Self
 	if not Tree.isTree(tree) then
-		error("SuperState.new: the tree must be made with tree.", 3)
+		error(`SuperState.{source}: the tree must be made with tree.`, 4)
 	end
 
 	const given: Types.MachineOptions<any, any, any, any> = options or {}
 	const maxMoves = given.maxMoves or DEFAULT_MAX_MOVES
 
 	if type(maxMoves) ~= "number" or maxMoves < 1 then
-		error("SuperState.new: 'maxMoves' must be 1 or more.", 3)
+		error(`SuperState.{source}: 'maxMoves' must be 1 or more.`, 4)
 	end
 
 	if given.history ~= nil and not History.isHistory(given.history) then
-		error("SuperState.new: 'history' must be made with history.", 3)
+		error(`SuperState.{source}: 'history' must be made with history.`, 4)
 	end
 
 	-- Only the fields every machine has are in the constructor, because Luau sizes the table for every key listed there, `nil` ones included, and 17 keys would double it. The optional ones are set below when given.
@@ -535,13 +536,22 @@ function Machine.new(
 
 	if given.timeScale ~= nil and given.timeScale ~= 1 then
 		if not isValidScale(given.timeScale) then
-			error("SuperState.new: 'timeScale' must be more than 0.", 3)
+			error(`SuperState.{source}: 'timeScale' must be more than 0.`, 4)
 		end
 
 		fields.timeScale = given.timeScale
 	end
 
-	const self: Self = setmetatable(fields, Machine)
+	return setmetatable(fields, Machine)
+end
+
+--- A started machine in the tree's `initial` state and its initial children.
+function Machine.new(
+	tree: Types.Tree<any, any, any, any, any>,
+	context: any,
+	options: Types.MachineOptions<any, any, any, any>?
+): Types.Machine<any, any, any, any, any>
+	const self = build("new", tree, context, options)
 
 	self.isBusy = true
 	transition(self, tree.initial, nil, self.time)
@@ -833,6 +843,145 @@ function Machine.canSend(self: Self, event: any, at: number?): boolean
 	end
 
 	return false
+end
+
+-- A copy of a name-keyed table, or `nil` for a missing or empty one, so a snapshot holds no empty tables.
+const function copyOrNil<Value>(source: { [string]: Value }?): { [string]: Value }?
+	if source == nil or next(source) == nil then
+		return nil
+	end
+
+	return table.clone(source)
+end
+
+function Machine.getSnapshot(self: Self): Types.Snapshot<any, any>
+	const runs: { Types.SnapshotRun<any, any> } = table.create(#self.runs) :: any
+
+	for index, run in self.runs do
+		runs[index] = {
+			name = run.name,
+			data = run.data,
+			startedAt = run.startedAt,
+			endsAt = if run.endsAt < math.huge then run.endsAt else nil,
+			isTimeUp = run.isTimeUp,
+		}
+	end
+
+	return {
+		runs = runs,
+		time = self.time,
+		pausedAt = self.pausedAt,
+		timeScale = self.timeScale,
+		cooldownEnds = copyOrNil(self.cooldownEndOf),
+		remembered = copyOrNil(self.rememberedOf),
+	}
+end
+
+-- Errors with `message` about a snapshot that cannot be restored, at the caller of `restore` (through `checkSnapshot`, `Machine.restore` and the builder).
+const function refuseSnapshot(message: string): never
+	error(`SuperState.restore: {message}`, 5)
+end
+
+-- Checks that `snapshot` describes a machine of `tree`, before anything is made from it.
+const function checkSnapshot(tree: Tree.BuiltTree, snapshot: any)
+	if type(snapshot) ~= "table" or type(snapshot.runs) ~= "table" then
+		refuseSnapshot("the snapshot must be made by getSnapshot.")
+	end
+
+	const runs: { any } = snapshot.runs
+
+	if #runs == 0 then
+		refuseSnapshot("the snapshot has no states, which a stopped machine gives.")
+	end
+
+	if type(snapshot.time) ~= "number" then
+		refuseSnapshot("the snapshot's 'time' must be a number.")
+	end
+
+	if snapshot.timeScale ~= nil and not isValidScale(snapshot.timeScale) then
+		refuseSnapshot("the snapshot's 'timeScale' must be more than 0.")
+	end
+
+	for index, run in runs do
+		if type(run) ~= "table" or type(run.name) ~= "string" then
+			refuseSnapshot("each run of the snapshot needs a state's name.")
+		end
+
+		const isStartValid = type(run.startedAt) == "number"
+		const isEndValid = run.endsAt == nil or type(run.endsAt) == "number"
+
+		if not isStartValid or not isEndValid then
+			refuseSnapshot(`the run of '{run.name}' needs a number 'startedAt' and 'endsAt'.`)
+		end
+
+		const path = tree.pathOf[run.name]
+		const isAtDepth = path ~= nil and #path == index and path[index] == run.name
+		const isUnderParent = index == 1 or (path ~= nil and path[index - 1] == runs[index - 1].name)
+
+		if not isAtDepth or not isUnderParent then
+			refuseSnapshot(`'{run.name}' is not where the snapshot puts it in the tree.`)
+		end
+	end
+
+	const leaf = runs[#runs].name
+
+	if tree.stateOf[leaf].initial then
+		refuseSnapshot(`the snapshot ends at '{leaf}', which holds other states.`)
+	end
+
+	for name in snapshot.cooldownEnds or {} do
+		if not tree.stateOf[name] then
+			refuseSnapshot(`the snapshot has a cooldown for '{name}', which is not in the tree.`)
+		end
+	end
+
+	for name, child in snapshot.remembered or {} do
+		const childPath = tree.pathOf[child]
+		const parentName = if childPath then childPath[#childPath - 1] else nil
+
+		if parentName ~= name then
+			refuseSnapshot(`the snapshot remembers '{child}' for '{name}', which the tree does not hold.`)
+		end
+	end
+end
+
+--- A machine put back where `snapshot` was taken, without running `onStart`, `record` or hooks. Each state's memory is made again.
+function Machine.restore(
+	tree: Types.Tree<any, any, any, any, any>,
+	context: any,
+	snapshot: Types.Snapshot<any, any>,
+	options: Types.MachineOptions<any, any, any, any>?
+): Types.Machine<any, any, any, any, any>
+	const self = build("restore", tree, context, options)
+	const given: any = snapshot
+
+	checkSnapshot(self.tree, given)
+
+	self.time = given.time
+	self.pausedAt = given.pausedAt
+	self.timeScale = if given.timeScale == 1 then nil else given.timeScale
+	self.cooldownEndOf = if given.cooldownEnds then table.clone(given.cooldownEnds) else nil
+	self.rememberedOf = if given.remembered then table.clone(given.remembered) else nil
+
+	for _, saved in given.runs do
+		const state: State = self.tree.stateOf[saved.name]
+		const run: Run = {
+			name = saved.name,
+			data = saved.data,
+			memory = if state.memory then state.memory(context, saved.data) else nil,
+			startedAt = saved.startedAt,
+			endsAt = saved.endsAt or math.huge,
+			isTimeUp = saved.isTimeUp == true,
+		}
+
+		table.insert(self.path, saved.name)
+		table.insert(self.runs, run)
+	end
+
+	refresh(self)
+
+	-- `Types.Machine` is the public face of these methods.
+	return self :: any
 end
 
 function Machine.isStopped(self: Self): boolean

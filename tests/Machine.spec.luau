@@ -429,4 +429,200 @@ describe(
 	end
 )
 
+describe(
+	"snapshot",
+	function()
+		it(
+			"restores a machine where the snapshot was taken, without running onStart",
+			function()
+				local starts = 0
+				const tree = S.tree({
+					initial = "free",
+					states = {
+						free = S.state({
+							on = {
+								attack = "attacking",
+							},
+						}),
+						attacking = S.state({
+							initial = "first",
+							remember = true,
+							states = {
+								first = S.state({
+									on = {
+										next = "second",
+									},
+								}),
+								second = S.withMemory(function(_, data)
+									return {
+										power = data,
+									}
+								end):state({
+									duration = 2,
+									onTimeUp = "free",
+									onStart = function()
+										starts += 1
+									end,
+								}),
+							},
+						}),
+					},
+				})
+				const machine = S.new(tree, {})
+
+				machine:send("attack", nil, 1)
+				machine:send("next", 5, 1)
+				machine:setTimeScale(0.5, 1)
+
+				const snapshot = machine:getSnapshot()
+
+				expect(#snapshot.runs).toBe(2)
+				expect(snapshot.runs[1].endsAt).toBe(nil)
+				expect(snapshot.runs[2].endsAt).toBe(5)
+				expect(snapshot.timeScale).toBe(0.5)
+
+				const restored = S.restore(tree, {}, snapshot)
+
+				expect(starts).toBe(1)
+				expect(table.concat(restored:getPath(), ">")).toBe("attacking>second")
+				expect((restored:getRun("second") :: any).data).toBe(5)
+				expect(restored:getTimeScale()).toBe(0.5)
+				expect(restored:process(4.9)).toBe(false)
+				expect(restored:process(5)).toBe(true)
+				expect(restored:isIn("free")).toBe(true)
+
+				restored:send("attack", nil, 6)
+				expect(restored:getLeaf()).toBe("second")
+			end
+		)
+
+		it(
+			"keeps pause and cooldowns",
+			function()
+				const tree = S.tree({
+					initial = "a",
+					states = {
+						a = S.state({
+							cooldown = 3,
+							on = {
+								go = "b",
+							},
+						}),
+						b = S.state({
+							on = {
+								back = "a",
+							},
+						}),
+					},
+				})
+				const machine = S.new(tree, {})
+
+				machine:send("go", nil, 1)
+				machine:pause(2)
+
+				const restored = S.restore(tree, {}, machine:getSnapshot())
+
+				expect(restored:isPaused()).toBe(true)
+				expect(restored:getCooldownEnd("a")).toBe(4)
+				expect(restored:send("back", nil, 3)).toBe(false)
+			end
+		)
+
+		it(
+			"refuses a snapshot that does not fit the tree",
+			function()
+				const tree = S.tree({
+					initial = "outer",
+					states = {
+						outer = S.state({
+							initial = "inner",
+							states = {
+								inner = S.state({}),
+							},
+						}),
+						other = S.state({}),
+					},
+				})
+				const function restoreRuns(names: { string })
+					const runs = {}
+
+					for _, name in names do
+						table.insert(
+							runs,
+							{
+								name = name,
+								startedAt = 0,
+								isTimeUp = false,
+							}
+						)
+					end
+
+					return function()
+						S.restore(
+							tree,
+							{},
+							{
+								runs = runs,
+								time = 0,
+							}
+						)
+					end
+				end
+
+				expect(
+					restoreRuns({
+						"inner",
+					})
+				).toThrow("is not where the snapshot puts it")
+				expect(
+					restoreRuns({
+						"outer",
+					})
+				).toThrow("which holds other states")
+				expect(
+					restoreRuns({
+						"nowhere",
+					})
+				).toThrow("is not where the snapshot puts it")
+				expect(restoreRuns({})).toThrow("has no states")
+				-- A snapshot that fits restores without an error.
+				restoreRuns({
+					"outer",
+					"inner",
+				})()
+			end
+		)
+
+		it(
+			"starts a history with the entries given",
+			function()
+				const history = S.history({
+					limit = 2,
+					entries = {
+						{
+							name = "a",
+							record = "one",
+							enteredAt = 0,
+							leftAt = 1,
+						},
+						{
+							name = "a",
+							record = "two",
+							enteredAt = 1,
+							leftAt = 2,
+						},
+						{
+							name = "a",
+							record = "three",
+							enteredAt = 2,
+						},
+					},
+				})
+
+				expect(table.concat(history:getRecords(), ",")).toBe("two,three")
+			end
+		)
+	end
+)
+
 return nil

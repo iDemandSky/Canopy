@@ -14,7 +14,9 @@ export type TreeDefinition<Context, Event, Name, Data, Record = nil> = Types.Tre
 export type Tree<Context, Event, Name, Data, Record = nil> = Types.Tree<Context, Event, Name, Data, Record>
 export type Hooks<Context, Name, Data> = Types.Hooks<Context, Name, Data>
 export type HistoryEntry<Name, Record> = Types.HistoryEntry<Name, Record>
-export type HistoryOptions = Types.HistoryOptions
+export type HistoryOptions<Name = string, Record = nil> = Types.HistoryOptions<Name, Record>
+export type SnapshotRun<Name, Data> = Types.SnapshotRun<Name, Data>
+export type Snapshot<Name, Data> = Types.Snapshot<Name, Data>
 export type History<Name, Record> = Types.History<Name, Record>
 export type MachineOptions<Context, Name, Data, Record = nil> = Types.MachineOptions<Context, Name, Data, Record>
 export type Machine<Context, Event, Name, Data, Record = nil> = Types.Machine<Context, Event, Name, Data, Record>
@@ -52,7 +54,15 @@ const builders = table.freeze({
 	)
 		return Machine.new(tree, context, options)
 	end,
-	history = function(options: Types.HistoryOptions?)
+	restore = function(
+		tree: Types.Tree<any, any, any, any, any>,
+		context: any,
+		snapshot: Types.Snapshot<any, any>,
+		options: Types.MachineOptions<any, any, any, any>?
+	)
+		return Machine.restore(tree, context, snapshot, options)
+	end,
+	history = function(options: Types.HistoryOptions<any, any>?)
 		return History.new(options)
 	end,
 })

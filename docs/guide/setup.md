@@ -191,3 +191,34 @@ Returns the started [`Machine`](/guide/machines).
 | <Badge type="danger" text="Error" /> | `tree` was not made with `tree` | `SuperState.new: the tree must be made with tree.` |
 | <Badge type="danger" text="Error" /> | `options.maxMoves` is less than 1 | `SuperState.new: 'maxMoves' must be 1 or more.` |
 | <Badge type="danger" text="Error" /> | `options.history` was not made with `history` | `SuperState.new: 'history' must be made with history.` |
+| <Badge type="danger" text="Error" /> | `options.timeScale` is not more than 0 | `SuperState.new: 'timeScale' must be more than 0.` |
+
+## restore <Badge type="tip" text="Added in 0.1.0" />
+
+```luau
+S.restore(
+	tree: Tree<Context, Event, Name, Data, Record>, -- The tree the snapshot was taken from
+	context: Context, -- The data shared by every state of this machine
+	snapshot: Snapshot<Name, Data>, -- What getSnapshot returned
+	options: MachineOptions<Context, Name, Data, Record>? -- As for new; the snapshot's time and time scale win
+): Machine<Context, Event, Name, Data, Record>
+```
+
+Makes a machine that stands where [`getSnapshot`](/guide/machines#getsnapshot) was called: in the same states, with the
+same runs, time, pause, time scale, cooldowns and remembered children. It resumes those states rather than entering
+them, so no `onStart`, `record` or hook runs. Each state's [memory](/guide/states#memory) is made again by its factory,
+from the context and the run's data.
+
+The snapshot is checked against the tree first. See [Snapshots](/guide/machines#snapshots) for sending one to clients.
+
+| | Cause | Message |
+| --- | --- | --- |
+| <Badge type="danger" text="Error" /> | `snapshot` is not a table with `runs` | `SuperState.restore: the snapshot must be made by getSnapshot.` |
+| <Badge type="danger" text="Error" /> | `snapshot.runs` is empty | `SuperState.restore: the snapshot has no states, which a stopped machine gives.` |
+| <Badge type="danger" text="Error" /> | A run's state is not at that depth, or not under the run before it | `SuperState.restore: '<name>' is not where the snapshot puts it in the tree.` |
+| <Badge type="danger" text="Error" /> | The last run's state has children | `SuperState.restore: the snapshot ends at '<name>', which holds other states.` |
+| <Badge type="danger" text="Error" /> | A cooldown or remembered child names a state the tree does not hold there | `SuperState.restore: the snapshot has a cooldown for '<name>', which is not in the tree.` |
+
+The errors of [`new`](#new) apply to `tree` and `options` as well, with `SuperState.restore` in place of
+`SuperState.new`.
+

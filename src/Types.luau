@@ -96,9 +96,11 @@ export type HistoryEntry<Name, Record> = {
 }
 
 --- How a history is made.
-export type HistoryOptions = {
+export type HistoryOptions<Name = string, Record = nil> = {
 	--- How many entries it keeps, dropping the oldest. 16 by default.
 	limit: number?,
+	--- Entries to start with, oldest first, such as those `getEntries` returned before a restore. Each is copied.
+	entries: { HistoryEntry<Name, Record> }?,
 }
 
 --- The entries of recorded states, oldest first, made with `history`.
@@ -116,6 +118,30 @@ export type History<Name, Record> = {
 	getDuration: (self: History<Name, Record>, count: number?, now: number?) -> number,
 	--- Removes every entry.
 	clear: (self: History<Name, Record>) -> (),
+}
+
+--- One run in a snapshot. `endsAt` is `nil` for a state with no duration, so the snapshot holds no `math.huge`.
+export type SnapshotRun<Name, Data> = {
+	name: Name,
+	data: Data?,
+	startedAt: number,
+	endsAt: number?,
+	isTimeUp: boolean,
+}
+
+--- Where a machine stands, as plain data to send to clients or save, made by `getSnapshot` and read by `restore`. State memory is left out and made again on restore.
+export type Snapshot<Name, Data> = {
+	--- The runs of the states the machine is in, outermost first.
+	runs: { SnapshotRun<Name, Data> },
+	--- The last process time.
+	time: number,
+	pausedAt: number?,
+	--- `nil` for 1.
+	timeScale: number?,
+	--- When each state that was left with a cooldown can be entered again.
+	cooldownEnds: { [Name]: number }?,
+	--- The child each `remember` state was last in.
+	remembered: { [Name]: Name }?,
 }
 
 --- What the owner is told as the machine enters, leaves and moves.
@@ -186,6 +212,8 @@ export type Machine<Context, Event, Name, Data, Record = nil> = {
 	getTree: (self: Machine<Context, Event, Name, Data, Record>) -> Tree<Context, Event, Name, Data, Record>,
 	--- The history given in its options.
 	getHistory: (self: Machine<Context, Event, Name, Data, Record>) -> History<Name, Record>?,
+	--- Where the machine stands, as plain data for `restore`.
+	getSnapshot: (self: Machine<Context, Event, Name, Data, Record>) -> Snapshot<Name, Data>,
 }
 
 --- A state builder whose memory type is set, made by `withMemory`.
@@ -215,8 +243,15 @@ export type Setup<Context, Event, Name, Data, Record = nil> = {
 		context: Context,
 		options: MachineOptions<Context, Name, Data, Record>?
 	) -> Machine<Context, Event, Name, Data, Record>,
+	--- A machine put back where a snapshot was taken, without running `onStart`, `record` or hooks. Each state's memory is made again.
+	restore: (
+		tree: Tree<Context, Event, Name, Data, Record>,
+		context: Context,
+		snapshot: Snapshot<Name, Data>,
+		options: MachineOptions<Context, Name, Data, Record>?
+	) -> Machine<Context, Event, Name, Data, Record>,
 	--- A history to give to `new`, keeping the last `limit` entries (16 by default).
-	history: (options: HistoryOptions?) -> History<Name, Record>,
+	history: (options: HistoryOptions<Name, Record>?) -> History<Name, Record>,
 }
 
 return table.freeze(typing)

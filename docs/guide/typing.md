@@ -139,4 +139,6 @@ These are listed on the page of the API that uses them:
 - [`StateDefinition`](/guide/states#state-definition)
 - [`TreeDefinition`](/guide/setup#tree) and [`Tree`](/guide/trees)
 - [`Machine`](/guide/machines), [`MachineOptions`](/guide/machines#machineoptions) and [`Hooks`](/guide/machines#hooks)
+- [`Snapshot` and `SnapshotRun`](/guide/machines#snapshot)
+
 - [`History`](/guide/history), [`HistoryEntry`](/guide/history#historyentry) and [`HistoryOptions`](/guide/history#history)

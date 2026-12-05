@@ -283,7 +283,71 @@ machine:getHistory(): History<Name, Record>?
 
 Returns the [history](/guide/history) given in its options, or `nil`.
 
+## Snapshots
+
+A snapshot is where a machine stands, as plain data: tables, strings, numbers and booleans. Send it through a
+`RemoteEvent` so a client can show the server's state, or save it and [restore](/guide/setup#restore) it later. It holds
+every run's name, data and times, and the machine's time, pause, time scale, cooldowns and remembered children. It does
+not hold the states' [memory](/guide/states#memory), which `restore` makes again, or the
+[history](/guide/history#history), which you keep yourself.
+
+`data` is copied by reference, so keep it to values a `RemoteEvent` can carry when the snapshot is sent.
+
+::: code-group
+
+```luau [ServerScriptService/Enemies.server.luau]
+machine:send("spotted", nil, os.clock())
+remote:FireAllClients(enemyId, machine:getSnapshot())
+```
+
+```luau [StarterPlayerScripts/Enemies.client.luau]
+remote.OnClientEvent:Connect(function(enemyId, snapshot)
+	machines[enemyId] = S.restore(EnemyStates.tree, contextOf(enemyId), snapshot)
+end)
+```
+
+:::
+
+### getSnapshot <Badge type="tip" text="Added in 0.1.0" />
+
+```luau
+machine:getSnapshot(): Snapshot<Name, Data>
+```
+
+Returns where the machine stands. Each call makes new tables, so changing a snapshot does not change the machine.
+
+### Snapshot <Badge type="tip" text="Added in 0.1.0" />
+
+```luau
+type Snapshot<Name, Data> = {
+	runs: { SnapshotRun<Name, Data> },
+	time: number,
+	pausedAt: number?,
+	timeScale: number?,
+	cooldownEnds: { [Name]: number }?,
+	remembered: { [Name]: Name }?,
+}
+
+type SnapshotRun<Name, Data> = {
+	name: Name,
+	data: Data?,
+	startedAt: number,
+	endsAt: number?,
+	isTimeUp: boolean,
+}
+```
+
+| Field | Description |
+| --- | --- |
+| `runs` | The runs of the states the machine is in, outermost first. A run's `endsAt` is `nil` for a state with no duration, because `math.huge` cannot be saved as JSON. |
+| `time` | The last process time. |
+| `pausedAt` | When the machine was [paused](#pause), `nil` while running. |
+| `timeScale` | The [time scale](#settimescale), `nil` for 1. |
+| `cooldownEnds` | When each state left with a [cooldown](/guide/states#cooldowns) can be entered again. |
+| `remembered` | The child each [`remember`](/guide/states#remembering-a-child) state was last in. |
+
 ## Options
+
 
 ### MachineOptions <Badge type="tip" text="Added in 0.1.0" />
 

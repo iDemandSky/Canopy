@@ -27,23 +27,41 @@ const function firstOf(self: Self, count: number?): number
 end
 
 --- A history keeping the last `limit` entries.
-function History.new(options: Types.HistoryOptions?): Types.History<any, any>
-	const given: Types.HistoryOptions = options or {}
+function History.new(options: Types.HistoryOptions<any, any>?): Types.History<any, any>
+	const given: Types.HistoryOptions<any, any> = options or {}
 	const limit = given.limit or DEFAULT_LIMIT
 
 	if type(limit) ~= "number" or limit < 1 then
 		error("SuperState.history: 'limit' must be 1 or more.", 3)
 	end
 
-	-- `Types.History` is the public face of these methods.
-	return setmetatable(
+	if given.entries ~= nil and type(given.entries) ~= "table" then
+		error("SuperState.history: 'entries' must be a list of entries.", 3)
+	end
+
+	const self: Self = setmetatable(
 		{
 			identifier = Identifier.history,
 			limit = limit,
 			entries = {},
 		} :: Fields,
 		History
-	) :: any
+	)
+
+	const entries: { any } = given.entries or {}
+
+	for _, entry in entries do
+		const isEntry = type(entry) == "table" and type(entry.enteredAt) == "number"
+
+		if not isEntry then
+			error("SuperState.history: each of 'entries' needs a number 'enteredAt'.", 3)
+		end
+
+		History.push(self, table.clone(entry))
+	end
+
+	-- `Types.History` is the public face of these methods.
+	return self :: any
 end
 
 --- Whether `value` was made by `history`.
