@@ -224,7 +224,7 @@ describe(
 				const copied = table.clone(S.state({}) :: any)
 
 				copied.identifier = {
-					kind = "State",
+					_kind = "State",
 				}
 
 				expect(SuperState.isState(copied)).toBe(false)

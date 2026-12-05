@@ -1,28 +1,28 @@
 --- The identifiers that mark each object SuperState builds. Each is a private value, compared by identity, so a hand-written table cannot pass as a built object.
-export type StateIdentifier = { kind: "State" }
-export type TreeIdentifier = { kind: "Tree" }
-export type GoToIdentifier = { kind: "GoTo" }
-export type MachineIdentifier = { kind: "Machine" }
-export type HistoryIdentifier = { kind: "History" }
+export type StateIdentifier = { _kind: "State" }
+export type TreeIdentifier = { _kind: "Tree" }
+export type GoToIdentifier = { _kind: "GoTo" }
+export type MachineIdentifier = { _kind: "Machine" }
+export type HistoryIdentifier = { _kind: "History" }
 
 const state: StateIdentifier = table.freeze({
-	kind = "State",
+	_kind = "State",
 }) :: any
 
 const tree: TreeIdentifier = table.freeze({
-	kind = "Tree",
+	_kind = "Tree",
 }) :: any
 
 const goTo: GoToIdentifier = table.freeze({
-	kind = "GoTo",
+	_kind = "GoTo",
 }) :: any
 
 const machine: MachineIdentifier = table.freeze({
-	kind = "Machine",
+	_kind = "Machine",
 }) :: any
 
 const history: HistoryIdentifier = table.freeze({
-	kind = "History",
+	_kind = "History",
 }) :: any
 
 return table.freeze({
