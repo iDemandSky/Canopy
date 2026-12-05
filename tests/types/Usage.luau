@@ -35,6 +35,9 @@ const tree = S.tree({
 	initial = "free",
 	states = {
 		free = S.state({
+			tags = {
+				"canMove",
+			},
 			on = {
 				knockedBack = "knockedBack",
 				moveStarted = "usingMove",
@@ -76,6 +79,9 @@ const machine = S.new(
 )
 
 machine:send("landed")
+
+const _canMove: boolean = machine:hasTag("canMove")
+const _tags: { string } = machine:getTags()
 machine:goTo("free")
 
 const leaf: Name? = machine:getLeaf()

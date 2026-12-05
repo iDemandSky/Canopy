@@ -29,11 +29,8 @@ export type Setup<Context, Event, Name, Data, Record = nil> = Types.Setup<Contex
 export type Group<Context, Event, Name, Data, Record = nil> = Types.Group<Context, Event, Name, Data, Record>
 export type SetupOptions<Event> = Types.SetupOptions<Event>
 
--- The events a setup was given, as a set, or `nil` when it was given none.
-type EventSet = Tree.EventSet
-
--- The builders behind every `setup`, checking `on` keys against `events` when there are any. Their types come from `Setup`, filled in by the caller's type arguments.
-const function makeBuilders(events: EventSet?)
+-- The builders behind every `setup`, checking `on` keys against its `events` and `tags` against its tags when it was given them. Their types come from `Setup`, filled in by the caller's type arguments.
+const function makeBuilders(checks: Tree.Checks?)
 	const function withMemory(factory: Tree.MemoryFactory)
 		if type(factory) ~= "function" then
 			error("SuperState.withMemory: the memory factory must be a function.", 2)
@@ -41,18 +38,18 @@ const function makeBuilders(events: EventSet?)
 
 		return table.freeze({
 			state = function(_: any, definition: Types.StateDefinition<any, any, any, any, any, any>)
-				return Tree.state(definition, factory, events)
+				return Tree.state(definition, factory, checks)
 			end,
 		})
 	end
 
 	return table.freeze({
 		state = function(definition: Types.StateDefinition<any, any, any, any, any, any>)
-			return Tree.state(definition, nil, events)
+			return Tree.state(definition, nil, checks)
 		end,
 		withMemory = withMemory,
 		tree = function(definition: Types.TreeDefinition<any, any, any, any, any>)
-			return Tree.tree(definition, events)
+			return Tree.tree(definition, checks)
 		end,
 		goTo = function(target: string, data: any?)
 			return Tree.goTo(target, data)
@@ -84,31 +81,53 @@ const function makeBuilders(events: EventSet?)
 	})
 end
 
--- The builders of every setup given no events, shared.
+-- A list of names as a frozen set, or `nil` for no list. Errors when it is not a list of strings.
+const function toSet(list: { any }?, field: string): { [string]: boolean }?
+	if list == nil then
+		return nil
+	end
+
+	if type(list) ~= "table" then
+		error(`SuperState.setup: '{field}' must be a list of the {field}' names.`, 3)
+	end
+
+	const set: { [string]: boolean } = {}
+
+	for _, name in list do
+		if type(name) ~= "string" then
+			error(`SuperState.setup: '{field}' must be a list of the {field}' names.`, 3)
+		end
+
+		set[name] = true
+	end
+
+	return table.freeze(set)
+end
+
+-- The builders of every setup given no events and no tags, shared.
 const unchecked = makeBuilders(nil)
 
---- The builders for one kind of machine. Give its five types when calling it: `setup<<Context, Event, Name, Data, Record>>()`, with `nil` for `Data` or `Record` when unused. Give `options.events` to have every `on` key checked when the state is built.
+--- The builders for one kind of machine. Give its five types when calling it: `setup<<Context, Event, Name, Data, Record>>()`, with `nil` for `Data` or `Record` when unused. Give `options.events` to have every `on` key checked when the state is built, and `options.tags` to have every tag checked.
 const function setup<Context, Event, Name, Data, Record>(options: SetupOptions<Event>?): Setup<Context, Event, Name, Data, Record>
-	if options == nil or options.events == nil then
+	if options == nil then
 		return unchecked :: any
 	end
 
-	const events: { any } = options.events
-	const set: EventSet = {}
+	const unknownOptions: any = options
+	const checks: Tree.Checks = {
+		events = toSet(unknownOptions.events, "events"),
+		tags = toSet(unknownOptions.tags, "tags"),
+	}
+	const hasChecks = checks.events ~= nil or checks.tags ~= nil
 
-	if type(events) ~= "table" then
-		error("SuperState.setup: 'events' must be a list of the events' names.", 2)
+	if not hasChecks then
+		return unchecked :: any
 	end
 
-	for _, event in events do
-		if type(event) ~= "string" then
-			error("SuperState.setup: 'events' must be a list of the events' names.", 2)
-		end
+	table.freeze(checks)
 
-		set[event] = true
-	end
-
-	return makeBuilders(table.freeze(set)) :: any
+	-- Cast because the new solver reports `Checks` as not fitting `Checks?` here.
+	return makeBuilders(checks :: any) :: any
 end
 
 --- A hierarchical state machine. Build a tree once with `setup`, then make one machine per owner with its `new`.

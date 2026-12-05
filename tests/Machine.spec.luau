@@ -870,4 +870,105 @@ describe(
 	end
 )
 
+describe(
+	"tags",
+	function()
+		const tree = S.tree({
+			initial = "free",
+			states = {
+				free = S.state({
+					tags = { "canMove", "canAttack" },
+				}),
+				stunned = S.state({
+					initial = "dazed",
+					tags = { "isHurt" },
+					states = {
+						dazed = S.state({
+							tags = { "canMove" },
+						}),
+						frozen = S.state({}),
+					},
+				}),
+			},
+		})
+
+		it(
+			"answers for the tags of the active path",
+			function()
+				const machine = S.new(tree, {})
+
+				expect(machine:hasTag("canMove")).toBe(true)
+				expect(machine:hasTag("isHurt")).toBe(false)
+				expect(machine:getTags()).toEqual({ "canAttack", "canMove" })
+
+				machine:goTo("dazed")
+				expect(machine:hasTag("isHurt")).toBe(true)
+				expect(machine:hasTag("canAttack")).toBe(false)
+				expect(machine:getTags()).toEqual({ "canMove", "isHurt" })
+
+				machine:goTo("frozen")
+				expect(machine:getTags()).toEqual({ "isHurt" })
+
+				machine:stop()
+				expect(machine:hasTag("isHurt")).toBe(false)
+				expect(machine:getTags()).toEqual({})
+			end
+		)
+
+		it(
+			"errors on tags that are not a list of names",
+			function()
+				expect(function()
+					S.state({
+						tags = { 5 } :: any,
+					})
+				end).toThrow("'tags' must be a list of tag names")
+			end
+		)
+
+		it(
+			"checks tags against the tags given to setup",
+			function()
+				const Checked = SuperState.setup<<any, string, string, any, any>>({
+					events = {},
+					tags = { "canMove" },
+				})
+
+				expect(function()
+					Checked.state({
+						tags = { "canMov" },
+					})
+				end).toThrow("'canMov' is not one of the tags given to setup")
+
+				const machine = Checked.new(
+					Checked.tree({
+						initial = "a",
+						states = {
+							a = Checked.state({
+								tags = { "canMove" },
+							}),
+						},
+					}),
+					{}
+				)
+
+				expect(machine:hasTag("canMove")).toBe(true)
+				expect(machine:hasTag("canMov")).toBe(false)
+			end
+		)
+
+		it(
+			"errors on tags given to setup that are not names",
+			function()
+				expect(function()
+					SuperState.setup<<any, any, string, any, any>>({
+						events = {},
+						tags = { 5 } :: any,
+					})
+				end).toThrow("'tags' must be a list")
+			end
+		)
+	end
+)
+
 return nil

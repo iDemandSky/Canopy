@@ -63,6 +63,8 @@ export type StateDefinition<Context, Event, Name, Data, Memory, Record> = {
 	remember: boolean?,
 	--- Seconds after leaving before it can be entered again. A refused move passes the event to the outer states.
 	cooldown: number?,
+	--- Names this state, and every state inside it, answers `true` to in `hasTag`, such as `"canMove"`.
+	tags: { string }?,
 }
 
 --- A checked state, made with `state`. Only SuperState reads its fields.
@@ -219,6 +221,10 @@ export type Machine<Context, Event, Name, Data, Record = nil> = {
 	resetCooldown: (self: Machine<Context, Event, Name, Data, Record>, name: Name?) -> (),
 	--- Clears the child `name` remembers, or what every state remembers, so it enters `initial` again.
 	forget: (self: Machine<Context, Event, Name, Data, Record>, name: Name?) -> (),
+	--- Whether a state on the active path has `tag`.
+	hasTag: (self: Machine<Context, Event, Name, Data, Record>, tag: string) -> boolean,
+	--- The tags of every state on the active path, sorted, in a new list.
+	getTags: (self: Machine<Context, Event, Name, Data, Record>) -> { string },
 
 
 	isStopped: (self: Machine<Context, Event, Name, Data, Record>) -> boolean,
@@ -262,7 +268,8 @@ export type MemoryBuilder<Context, Event, Name, Data, Memory, Record = nil> = {
 export type SetupOptions<Event> = {
 	--- Every event of the machine. Each `on` key is checked against it when the state is built, and `send` warns once about an event outside it, because the type checker does not check the keys of an `on` table.
 	events: { Event },
-
+	--- Every tag a state may have. Each state's `tags` are checked against it when the state is built, and `hasTag` warns once about a tag outside it.
+	tags: { string }?,
 }
 
 --- The builders of one kind of machine, made by `setup`.

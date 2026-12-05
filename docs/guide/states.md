@@ -40,6 +40,7 @@ type StateDefinition<Context, Event, Name, Data, Memory, Record> = {
 	record: ((context: Context, run: Run<Name, Data, Memory>) -> Record)?,
 	remember: boolean?,
 	cooldown: number?,
+	tags: { string }?,
 }
 ```
 
@@ -56,6 +57,7 @@ type StateDefinition<Context, Event, Name, Data, Memory, Record> = {
 | `record` | `(context, run) -> Record` | `nil` | Adds each entry to the machine's [history](/guide/history#recording-a-state). |
 | `remember` | `boolean?` | `false` | Enters the child it was last in, rather than `initial`. See [Remembering a child](#remembering-a-child). |
 | `cooldown` | `number?` | `nil` | Seconds after leaving before it can be entered again. See [Cooldowns](#cooldowns). |
+| `tags` | `{ string }?` | `nil` | Names the state, and every state inside it, has. See [Tags](#tags). |
 
 The functions get:
 
@@ -204,6 +206,50 @@ const dashing = S.state({
 ```
 
 :::
+
+## Tags
+
+A state's `tags` name what the machine may do, or what it is, while in that state or any state inside it. Ask with
+[`hasTag`](/guide/machines#hastag) rather than listing states: the code that reads a tag does not change when a state is
+added or renamed.
+
+::: code-group
+
+```luau [ReplicatedStorage/CharacterStates.luau]
+const tree = S.tree({
+	initial = "free",
+	states = {
+		free = S.state({
+			tags = { "canMove", "canAttack" },
+		}),
+		stunned = S.state({
+			initial = "dazed",
+			tags = { "isHurt" },
+			states = {
+				-- Has `isHurt` from `stunned`, and `canMove` of its own.
+				dazed = S.state({
+					tags = { "canMove" },
+				}),
+				frozen = S.state({}),
+			},
+		}),
+	},
+})
+```
+
+```luau [StarterPlayerScripts/Movement.client.luau]
+humanoid.WalkSpeed = if machine:hasTag("canMove") then 16 else 0
+```
+
+:::
+
+The type checker does not check tags. Give [`setup`](/guide/setup#setup) the list of every tag to have each state's tags
+checked when it is built, and `hasTag` warn about a tag outside the list.
+
+| | Cause | Message |
+| --- | --- | --- |
+| <Badge type="danger" text="Error" /> | `tags` holds something that is not a string | `SuperState.state: 'tags' must be a list of tag names.` |
+| <Badge type="danger" text="Error" /> | `tags` holds a tag not in the setup's `tags` | `SuperState.state: '<tag>' is not one of the tags given to setup.` |
 
 ## Memory
 

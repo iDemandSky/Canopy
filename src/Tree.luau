@@ -12,6 +12,9 @@ export type MemoryFactory = (context: any, data: any) -> any
 -- The events given to `setup`, as a set.
 export type EventSet = { [string]: boolean }
 
+-- What `setup` checks names against: its `events` and its `tags`, each as a set, or `nil` when it was not given them.
+export type Checks = { events: EventSet?, tags: { [string]: boolean }? }
+
 -- A built state as SuperState reads it. The public `Types.State` hides these fields.
 export type BuiltState = {
 	identifier: Identifier.StateIdentifier,
@@ -26,6 +29,7 @@ export type BuiltState = {
 	record: ((any, any) -> any)?,
 	remember: boolean?,
 	cooldown: number?,
+	tags: { string }?,
 	memory: MemoryFactory?,
 }
 
@@ -42,6 +46,10 @@ export type BuiltTree = {
 	hasRemember: boolean,
 	-- The events given to the setup that built the tree, so `send` can warn about another. `nil` without them.
 	events: EventSet?,
+	-- The tags given to the setup that built the tree, so `hasTag` can warn about another. `nil` without them.
+	tags: { [string]: boolean }?,
+	-- Each state's tags with those of every state holding it, as a set.
+	tagsOf: { [string]: { [string]: boolean } },
 }
 
 type State = BuiltState
@@ -57,6 +65,7 @@ const FIELDS: { [string]: string } = table.freeze({
 	onEnd = "function",
 	record = "function",
 	remember = "boolean",
+	tags = "table",
 }) :: any
 
 const function isHandler(handler: any): boolean
@@ -142,7 +151,7 @@ function api.rollDuration(duration: Duration, random: Random?): number
 end
 
 --- A checked, frozen state with an optional memory factory. Errors on a wrong field.
-function api.state(definition: StateDefinition, memory: MemoryFactory?, events: EventSet?): State
+function api.state(definition: StateDefinition, memory: MemoryFactory?, checks: Checks?): State
 	if type(definition) ~= "table" then
 		error("SuperState.state: a state is a table.", 3)
 	end
@@ -184,6 +193,19 @@ function api.state(definition: StateDefinition, memory: MemoryFactory?, events: 
 			"SuperState.state: 'identifier' and 'memory' are set by SuperState. Use withMemory for a state's memory.",
 			3
 		)
+	end
+
+	const events = if checks then checks.events else nil
+	const tags = if checks then checks.tags else nil
+
+	for _, tag in unchecked.tags or {} do
+		if type(tag) ~= "string" then
+			error("SuperState.state: 'tags' must be a list of tag names.", 3)
+		end
+
+		if tags and not tags[tag] then
+			error(`SuperState.state: '{tag}' is not one of the tags given to setup.`, 3)
+		end
 	end
 
 	for event, handler in unchecked.on or {} do
@@ -276,7 +298,7 @@ end
 table.freeze(TreeMethods)
 
 --- A checked, indexed tree. Errors on a repeated name, a missing `initial` or a handler leading to an unknown state.
-function api.tree(definition: TreeDefinition, events: EventSet?): BuiltTree
+function api.tree(definition: TreeDefinition, checks: Checks?): BuiltTree
 	if type(definition) ~= "table" then
 		error("SuperState.tree: a tree is { initial, states }.", 3)
 	end
@@ -305,6 +327,19 @@ function api.tree(definition: TreeDefinition, events: EventSet?): BuiltTree
 
 	local hasCooldowns = false
 	local hasRemember = false
+	const tagsOf: { [string]: { [string]: boolean } } = {}
+
+	for name, path in pathOf do
+		const set: { [string]: boolean } = {}
+
+		for _, holder in path do
+			for _, tag in stateOf[holder].tags or {} do
+				set[tag] = true
+			end
+		end
+
+		tagsOf[name] = table.freeze(set)
+	end
 
 	for name, state in stateOf do
 		const children = state.states
@@ -351,7 +386,9 @@ function api.tree(definition: TreeDefinition, events: EventSet?): BuiltTree
 			pathOf = table.freeze(pathOf),
 			hasCooldowns = hasCooldowns,
 			hasRemember = hasRemember,
-			events = events,
+			events = if checks then checks.events else nil,
+			tags = if checks then checks.tags else nil,
+			tagsOf = table.freeze(tagsOf),
 		},
 		TreeMethods
 	)

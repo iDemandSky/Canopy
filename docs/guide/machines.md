@@ -194,6 +194,26 @@ machine:isIn(name: Name): boolean
 
 Returns whether the machine is in `name`, or in a state inside it.
 
+### hasTag <Badge type="tip" text="Added in 0.1.0" />
+
+```luau
+machine:hasTag(tag: string): boolean
+```
+
+Returns whether a state on the active path has `tag` in its [`tags`](/guide/states#tags). A stopped machine has no tags.
+
+| | Cause | Message |
+| --- | --- | --- |
+| <Badge type="warning" text="Warning" /> | `tag` is not in the setup's `tags` (once per tree and tag) | `SuperState: '<tag>' is not one of the tags given to setup.` |
+
+### getTags <Badge type="tip" text="Added in 0.1.0" />
+
+```luau
+machine:getTags(): { string }
+```
+
+Returns the tags of every state on the active path, sorted, in a new list.
+
 ### canSend <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau

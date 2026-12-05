@@ -117,6 +117,35 @@ const function checkEvent(self: Self, event: any)
 	end
 end
 
+-- Tags outside the setup's `tags` already warned about, per tree.
+const warnedTagOf: { [any]: { [string]: boolean } } = setmetatable(
+	{},
+	{
+		__mode = "k",
+	}
+) :: any
+
+-- Warns once per tree about a tag the setup's `tags` do not list, which is likely misspelt.
+const function checkTag(self: Self, tag: string)
+	const tags = self.tree.tags
+
+	if not tags or tags[tag] then
+		return
+	end
+
+	local warned = warnedTagOf[self.tree]
+
+	if not warned then
+		warned = {}
+		warnedTagOf[self.tree] = warned
+	end
+
+	if not warned[tag] then
+		warned[tag] = true
+		report(`SuperState: '{tostring(tag)}' is not one of the tags given to setup.`)
+	end
+end
+
 const function enter(self: Self, name: string, data: any, at: number)
 	const state: State = self.tree.stateOf[name]
 
@@ -909,6 +938,35 @@ end
 
 function Machine.getTimeScale(self: Self): number
 	return self.timeScale or 1
+end
+
+function Machine.hasTag(self: Self, tag: string): boolean
+	const leaf = self.path[#self.path]
+
+	if leaf and self.tree.tagsOf[leaf][tag] then
+		return true
+	end
+
+	checkTag(self, tag)
+
+	return false
+end
+
+function Machine.getTags(self: Self): { string }
+	const leaf = self.path[#self.path]
+	const tags = {}
+
+	if not leaf then
+		return tags
+	end
+
+	for tag in self.tree.tagsOf[leaf] do
+		table.insert(tags, tag)
+	end
+
+	table.sort(tags)
+
+	return tags
 end
 
 function Machine.forget(self: Self, name: any?)

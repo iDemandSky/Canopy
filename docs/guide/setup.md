@@ -29,7 +29,7 @@ const S = SuperState.setup<<Context, Event, Name, Model, nil>>()
 
 ```luau
 SuperState.setup<<Context, Event, Name, Data, Record>>(
-	options: SetupOptions<Event>? -- Every event, to check the keys of each `on` table
+	options: SetupOptions<Event>? -- Every event and tag, to check the keys of each `on` table and each state's tags
 ): Setup<Context, Event, Name, Data, Record>
 ```
 
@@ -41,6 +41,8 @@ use them: a type left out is not checked.
     but not the keys of an `on` table (see [the known gap](/guide/typing#what-the-analyzer-reports)). With the list,
     [`state`](#state) errors on an `on` key that is not in it, as soon as the state is built, and `send` warns once
     about an event that is not in it and that no state handled.
+  - `tags: { string }?` — every [tag](/guide/states#tags) a state may have. With the list, `state` errors on a tag
+    that is not in it, and [`hasTag`](/guide/machines#hastag) warns once about a tag that is not in it.
 
 ::: code-group
 
@@ -51,6 +53,10 @@ const S = SuperState.setup<<Context, Event, Name, Data, nil>>({
 		"landed",
 		"moveStarted",
 	},
+	tags = {
+		"canAttack",
+		"canMove",
+	},
 })
 ```
 
@@ -59,6 +65,7 @@ const S = SuperState.setup<<Context, Event, Name, Data, nil>>({
 | | Cause | Message |
 | --- | --- | --- |
 | <Badge type="danger" text="Error" /> | `options.events` holds something that is not a string | `SuperState.setup: 'events' must be a list of the events' names.` |
+| <Badge type="danger" text="Error" /> | `options.tags` holds something that is not a string | `SuperState.setup: 'tags' must be a list of the tags' names.` |
 | <Badge type="danger" text="Error" /> | A state's `on` has a key not in `options.events` (from `state` and `withMemory`) | `SuperState.state: '<event>' is not one of the events given to setup.` |
 | <Badge type="warning" text="Warning" /> | `send` was given an event not in `options.events` that no state handled (once per tree and event) | `SuperState: '<event>' is not one of the events given to setup.` |
 
