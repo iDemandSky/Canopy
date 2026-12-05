@@ -34,6 +34,8 @@ SuperState is in early development and has not been published yet. Its API may s
   and dropped when it leaves, typed from the function that makes it.
 - **Timed states.** A state with a [`duration`](/guide/states#timed-states) runs `onTimeUp` once it has lasted that
   long. A `{ min, max }` duration is rolled on each entry.
+- **History.** Record the states you choose, with the data they were given, and read the sequence back to react to it,
+  such as a [combo](/examples/combo) that turns the next skill into its ultimate form.
 - **Clear moves.** A move leaves only the states the current and target paths don't share, and enters down to the
   target and its initial children, with a hook for each step. See [How a machine moves](/guide/machines#how-a-machine-moves).
 - **Checked definitions.** A tree raises an error for a name used twice, a parent with no initial child, or a handler

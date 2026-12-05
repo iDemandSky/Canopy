@@ -85,6 +85,14 @@ SuperState.isMachine(value: any): boolean
 
 Returns whether `value` was made by `new`.
 
+### isHistory <Badge type="tip" text="Added in 0.1.0" />
+
+```luau
+SuperState.isHistory(value: any): boolean
+```
+
+Returns whether `value` was made by `history`.
+
 ### isValidDuration <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau

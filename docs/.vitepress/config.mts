@@ -31,6 +31,7 @@ export default defineConfig({
           { text: 'States', link: '/guide/states' },
           { text: 'Machines', link: '/guide/machines' },
           { text: 'Trees', link: '/guide/trees' },
+          { text: 'History', link: '/guide/history' },
           { text: 'Typing', link: '/guide/typing' }
         ]
       },
@@ -45,6 +46,7 @@ export default defineConfig({
         items: [
           { text: 'Character', link: '/examples/character' },
           { text: 'Enemy AI', link: '/examples/enemy-ai' },
+          { text: 'Combo', link: '/examples/combo' },
           { text: 'Recipes', link: '/examples/recipes' }
         ]
       },

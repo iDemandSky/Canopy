@@ -28,8 +28,8 @@ const S: SuperState.Setup<Context, Event, Name> = SuperState.setup()
 ## State definition <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau
-type StateDefinition<Context, Event, Name, Memory> = {
-	states: { [Name]: State<Context, Event, Name> }?,
+type StateDefinition<Context, Event, Name, Memory, Record = nil> = {
+	states: { [Name]: State<Context, Event, Name, Record> }?,
 	initial: Name?,
 	duration: Duration?,
 	on: { [Event]: Handler<Context, Name, Memory> }?,
@@ -37,6 +37,7 @@ type StateDefinition<Context, Event, Name, Memory> = {
 	onStart: ((context: Context, run: Run<Memory>) -> ())?,
 	onProcess: ((context: Context, run: Run<Memory>, now: number) -> GoTo<Name>?)?,
 	onEnd: ((context: Context, run: Run<Memory>) -> ())?,
+	record: ((context: Context, run: Run<Memory>) -> Record)?,
 }
 ```
 
@@ -50,6 +51,7 @@ type StateDefinition<Context, Event, Name, Memory> = {
 | `onStart` | `(context, run) -> ()` | `nil` | Runs when the state is entered. |
 | `onProcess` | `(context, run, now) -> GoTo?` | `nil` | Runs on each [`process`](/guide/machines#process). Return a `goTo` to move. |
 | `onEnd` | `(context, run) -> ()` | `nil` | Runs when the state is left. |
+| `record` | `(context, run) -> Record` | `nil` | Adds each entry to the machine's [history](/guide/history#recording-a-state). |
 
 The functions get:
 
@@ -151,8 +153,9 @@ When the machine moves, each state it leaves runs, innermost first:
 Then each state it enters runs, outermost first:
 
 1. its memory factory,
-2. its `onStart`,
-3. the machine's [`onEnter`](/guide/machines#hooks) hook.
+2. its `record`, when the machine has a [history](/guide/history),
+3. its `onStart`,
+4. the machine's [`onEnter`](/guide/machines#hooks) hook.
 
 After the move, the machine's [`onChanged`](/guide/machines#hooks) hook runs once. A `goTo` or `send` called from any of
 these functions waits until the move has finished.

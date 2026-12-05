@@ -25,6 +25,8 @@ features:
     details: Name the context, events and states once. The analyzer then reports a misspelt state, an unknown event, or a wrong field in the context or a state's memory.
   - title: Memory for each state
     details: A state can keep data of its own, made fresh on each entry and dropped when it leaves, with its type inferred from the factory that makes it.
+  - title: History of what happened
+    details: Record the states you choose with the data they were given, and check the sequence, such as the skills of a combo before an ultimate.
   - title: Timed states
     details: Give a state a duration, fixed or a random range, and the machine moves on when it runs out.
   - title: Events from the inside out

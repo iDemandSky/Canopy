@@ -161,21 +161,30 @@ Returns the context the machine was made with.
 ### getTree <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau
-machine:getTree(): Tree<Context, Event, Name>
+machine:getTree(): Tree<Context, Event, Name, Record>
 ```
 
 Returns the [tree](/guide/trees) the machine was made from.
+
+### getHistory <Badge type="tip" text="Added in 0.1.0" />
+
+```luau
+machine:getHistory(): History<Name, Record>?
+```
+
+Returns the [history](/guide/history) given in its options, or `nil`.
 
 ## Options
 
 ### MachineOptions <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau
-type MachineOptions<Context, Name> = {
+type MachineOptions<Context, Name, Record = nil> = {
 	at: number?,
 	hooks: Hooks<Context, Name>?,
 	random: Random?,
 	maxMoves: number?,
+	history: History<Name, Record>?,
 }
 ```
 
@@ -185,6 +194,7 @@ type MachineOptions<Context, Name> = {
 | `hooks` | [`Hooks`](#hooks)`?` | `{}` | Functions told about each move. |
 | `random` | `Random?` | `math.random` | Rolls `{ min, max }` durations. Pass a seeded `Random` for repeatable runs. |
 | `maxMoves` | `number?` | `16` | How many moves one `process` may make, so states that send each other back and forth cannot hang. |
+| `history` | [`History`](/guide/history)`?` | `nil` | Where the entries of recorded states go. Without one, nothing is recorded. |
 
 ### Hooks <Badge type="tip" text="Added in 0.1.0" />
 

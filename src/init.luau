@@ -1,3 +1,4 @@
+const History = require("@self/History")
 const Machine = require("@self/Machine")
 const Tree = require("@self/Tree")
 const Types = require("@self/Types")
@@ -6,15 +7,18 @@ export type Run<Memory> = Types.Run<Memory>
 export type GoTo<Name> = Types.GoTo<Name>
 export type Duration = Types.Duration
 export type Handler<Context, Name, Memory> = Types.Handler<Context, Name, Memory>
-export type StateDefinition<Context, Event, Name, Memory> = Types.StateDefinition<Context, Event, Name, Memory>
-export type State<Context, Event, Name> = Types.State<Context, Event, Name>
-export type TreeDefinition<Context, Event, Name> = Types.TreeDefinition<Context, Event, Name>
-export type Tree<Context, Event, Name> = Types.Tree<Context, Event, Name>
+export type StateDefinition<Context, Event, Name, Memory, Record = nil> = Types.StateDefinition<Context, Event, Name, Memory, Record>
+export type State<Context, Event, Name, Record = nil> = Types.State<Context, Event, Name, Record>
+export type TreeDefinition<Context, Event, Name, Record = nil> = Types.TreeDefinition<Context, Event, Name, Record>
+export type Tree<Context, Event, Name, Record = nil> = Types.Tree<Context, Event, Name, Record>
 export type Hooks<Context, Name> = Types.Hooks<Context, Name>
-export type MachineOptions<Context, Name> = Types.MachineOptions<Context, Name>
-export type Machine<Context, Event, Name> = Types.Machine<Context, Event, Name>
-export type MemoryBuilder<Context, Event, Name, Memory> = Types.MemoryBuilder<Context, Event, Name, Memory>
-export type Setup<Context, Event, Name> = Types.Setup<Context, Event, Name>
+export type HistoryEntry<Name, Record> = Types.HistoryEntry<Name, Record>
+export type HistoryOptions = Types.HistoryOptions
+export type History<Name, Record> = Types.History<Name, Record>
+export type MachineOptions<Context, Name, Record = nil> = Types.MachineOptions<Context, Name, Record>
+export type Machine<Context, Event, Name, Record = nil> = Types.Machine<Context, Event, Name, Record>
+export type MemoryBuilder<Context, Event, Name, Memory, Record = nil> = Types.MemoryBuilder<Context, Event, Name, Memory, Record>
+export type Setup<Context, Event, Name, Record = nil> = Types.Setup<Context, Event, Name, Record>
 
 const function withMemory(factory: any): any
 	if type(factory) ~= "function" then
@@ -42,10 +46,13 @@ const builders = table.freeze({
 	new = function(tree: any, context: any, options: any?)
 		return Machine.new(tree, context, options)
 	end,
+	history = function(options: any?)
+		return History.new(options)
+	end,
 })
 
---- The builders for one kind of machine. Annotate the result with `Setup<Context, Event, Name>` to type every state, tree and goTo built with it.
-const function setup(): Setup<any, any, any>
+--- The builders for one kind of machine. Annotate the result with `Setup<Context, Event, Name, Record>` to type everything built with it.
+const function setup(): Setup<any, any, any, any>
 	return builders :: any
 end
 
@@ -56,5 +63,6 @@ return table.freeze({
 	isTree = Tree.isTree,
 	isGoTo = Tree.isGoTo,
 	isMachine = Machine.isMachine,
+	isHistory = History.isHistory,
 	isValidDuration = Tree.isValidDuration,
 })

@@ -3,6 +3,7 @@ export type StateIdentifier = { kind: "State" }
 export type TreeIdentifier = { kind: "Tree" }
 export type GoToIdentifier = { kind: "GoTo" }
 export type MachineIdentifier = { kind: "Machine" }
+export type HistoryIdentifier = { kind: "History" }
 
 const state: StateIdentifier = table.freeze({
 	kind = "State",
@@ -20,9 +21,14 @@ const machine: MachineIdentifier = table.freeze({
 	kind = "Machine",
 }) :: any
 
+const history: HistoryIdentifier = table.freeze({
+	kind = "History",
+}) :: any
+
 return table.freeze({
 	state = state,
 	tree = tree,
 	goTo = goTo,
 	machine = machine,
+	history = history,
 })

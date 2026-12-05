@@ -1,3 +1,4 @@
+const History = require("./History")
 const Identifier = require("./Identifier")
 const Tree = require("./Tree")
 const Types = require("./Types")
@@ -25,6 +26,9 @@ type Fields = {
 	hooks: Types.Hooks<any, any>,
 	random: Random?,
 	maxMoves: number,
+	history: any?,
+	-- The history entry of each recorded run, so leaving the state can set `leftAt`.
+	entryOf: { [Run]: Types.HistoryEntry<any, any> },
 	path: { string },
 	runs: { Run },
 	time: number,
@@ -71,6 +75,19 @@ const function enter(self: Self, name: string, data: any, at: number)
 	table.insert(self.path, name)
 	table.insert(self.runs, run)
 
+	if state.record and self.history then
+		const entry: Types.HistoryEntry<any, any> = {
+			name = name,
+			record = state.record(self.context, run),
+			data = data,
+			enteredAt = at,
+			leftAt = nil,
+		}
+
+		self.entryOf[run] = entry
+		History.push(self.history, entry)
+	end
+
 	if state.onStart then
 		state.onStart(self.context, run)
 	end
@@ -80,10 +97,16 @@ const function enter(self: Self, name: string, data: any, at: number)
 	end
 end
 
-const function exitLast(self: Self)
+const function exitLast(self: Self, at: number)
 	const name = table.remove(self.path) :: string
 	const run = table.remove(self.runs) :: Run
 	const state: State = self.tree.stateOf[name]
+	const entry = self.entryOf[run]
+
+	if entry then
+		entry.leftAt = at
+		self.entryOf[run] = nil
+	end
 
 	if state.onEnd then
 		state.onEnd(self.context, run)
@@ -116,7 +139,7 @@ const function transition(self: Self, target: string, data: any, at: number): bo
 	end
 
 	while #self.path > shared do
-		exitLast(self)
+		exitLast(self, at)
 	end
 
 	for index = shared + 1, #targetPath do
@@ -263,6 +286,10 @@ function Machine.new(tree: any, context: any, options: Types.MachineOptions<any,
 		error("SuperState.new: 'maxMoves' must be 1 or more.", 3)
 	end
 
+	if given.history ~= nil and not History.isHistory(given.history) then
+		error("SuperState.new: 'history' must be made with history.", 3)
+	end
+
 	const self: Self = setmetatable(
 		{
 			identifier = Identifier.machine,
@@ -271,6 +298,8 @@ function Machine.new(tree: any, context: any, options: Types.MachineOptions<any,
 			hooks = given.hooks or {},
 			random = given.random,
 			maxMoves = maxMoves,
+			history = given.history,
+			entryOf = {},
 			path = {},
 			runs = {},
 			time = given.at or 0,
@@ -405,7 +434,7 @@ function Machine.stop(self: Self)
 	table.clear(self.queue)
 
 	while #self.path > 0 do
-		exitLast(self)
+		exitLast(self, self.time)
 	end
 end
 
@@ -433,6 +462,10 @@ end
 
 function Machine.getContext(self: Self): any
 	return self.context
+end
+
+function Machine.getHistory(self: Self): any
+	return self.history
 end
 
 function Machine.getTree(self: Self): any

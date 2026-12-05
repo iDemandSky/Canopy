@@ -6,8 +6,8 @@ outline: [2, 3]
 
 # Typing
 
-SuperState is built for the Luau analyzer. Annotate the result of [`setup`](/guide/setup#setup) with three types, and
-every state, tree and machine built from it is checked:
+SuperState is built for the Luau analyzer. Annotate the result of [`setup`](/guide/setup#setup) with its types, and every
+state, tree and machine built from it is checked:
 
 ::: code-group
 
@@ -28,6 +28,7 @@ const S: SuperState.Setup<Context, Event, Name> = SuperState.setup()
 | `Context` | The data shared by the whole machine | The first argument of every state function, `S.new`, `machine:getContext()` |
 | `Event` | The names of the events the machine can be sent | `machine:send`, the keys of `on` |
 | `Name` | The names of the states | `initial`, handlers, `S.goTo`, `machine:goTo`, `machine:isIn`, tree methods |
+| `Record` | What a recorded state adds to the [history](/guide/history), optional | What `record` returns, `getRecords`, `endsWith` |
 
 A state's memory takes its type from its [`withMemory`](/guide/setup#withmemory) factory, so `run.memory` is typed
 inside that state's own functions.
@@ -37,6 +38,7 @@ inside that state's own functions.
 - A misspelt state name in a handler, `onTimeUp`, `initial`, `S.goTo` or `machine:goTo`.
 - An unknown event in `machine:send`.
 - A wrong field in the context or in a state's memory.
+- A `record` that returns something other than `Record`, and a sequence of the wrong type given to `endsWith`.
 - A table that was not built with `S.state` or `S.withMemory`, used as a state.
 
 ::: warning A known gap
@@ -117,3 +119,4 @@ These are listed on the page of the API that uses them:
 - [`StateDefinition`](/guide/states#state-definition)
 - [`TreeDefinition`](/guide/setup#tree) and [`Tree`](/guide/trees)
 - [`Machine`](/guide/machines), [`MachineOptions`](/guide/machines#machineoptions) and [`Hooks`](/guide/machines#hooks)
+- [`History`](/guide/history), [`HistoryEntry`](/guide/history#historyentry) and [`HistoryOptions`](/guide/history#history)

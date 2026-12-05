@@ -7,7 +7,7 @@ outline: [2, 3]
 # Setup
 
 `setup` returns the builders for one kind of machine. Annotate the result with
-[`Setup`](#setup-type) and its three types, and every state, tree, goTo and machine built from it is checked against
+[`Setup`](#setup-type) and its types, and every state, tree, goTo and machine built from it is checked against
 them.
 
 The examples on this page start like this:
@@ -29,32 +29,36 @@ const S: SuperState.Setup<Context, Event, Name> = SuperState.setup()
 ## setup <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau
-SuperState.setup(): Setup<any, any, any>
+SuperState.setup(): Setup<any, any, any, any>
 ```
 
 Returns the builders below. Without an annotation they are typed with `any`, so nothing is checked. Annotate the local
-with `SuperState.Setup<Context, Event, Name>` to type them.
+with `SuperState.Setup<Context, Event, Name, Record>` to type them. `Record` is optional.
 
 ### Setup type <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau
-type Setup<Context, Event, Name> = {
-	state: (definition: StateDefinition<Context, Event, Name, nil>) -> State<Context, Event, Name>,
-	withMemory: <Memory>(factory: (context: Context, data: any) -> Memory) -> MemoryBuilder<Context, Event, Name, Memory>,
-	tree: (definition: TreeDefinition<Context, Event, Name>) -> Tree<Context, Event, Name>,
+type Setup<Context, Event, Name, Record = nil> = {
+	state: (definition: StateDefinition<Context, Event, Name, nil, Record>) -> State<Context, Event, Name, Record>,
+	withMemory: <Memory>(factory: (context: Context, data: any) -> Memory) -> MemoryBuilder<Context, Event, Name, Memory, Record>,
+	tree: (definition: TreeDefinition<Context, Event, Name, Record>) -> Tree<Context, Event, Name, Record>,
 	goTo: (target: Name, data: any?) -> GoTo<Name>,
-	new: (tree: Tree<Context, Event, Name>, context: Context, options: MachineOptions<Context, Name>?) -> Machine<Context, Event, Name>,
+	new: (tree: Tree<Context, Event, Name, Record>, context: Context, options: MachineOptions<Context, Name, Record>?) -> Machine<Context, Event, Name, Record>,
+	history: (options: HistoryOptions?) -> History<Name, Record>,
 }
 ```
 
 - `Context` — the data shared by the whole machine, passed to every state function.
 - `Event` — the names of the events the machine can be sent, usually a union of strings.
 - `Name` — the names of the states, a union of strings. Each name is used once in the whole tree.
+- `Record` — what a recorded state adds to the [history](/guide/history). Optional, `nil` by default.
+
+[`history`](/guide/history#history) is listed on the History page.
 
 ## state <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau
-S.state(definition: StateDefinition<Context, Event, Name, nil>): State<Context, Event, Name>
+S.state(definition: StateDefinition<Context, Event, Name, nil, Record>): State<Context, Event, Name, Record>
 ```
 
 Checks a state with no memory and freezes it. The fields of `definition` are listed on the
@@ -67,7 +71,7 @@ Returns the checked [`State`](/guide/typing#state).
 | | Cause | Message |
 | --- | --- | --- |
 | <Badge type="danger" text="Error" /> | `definition` is not a table | `SuperState.state: a state is a table.` |
-| <Badge type="danger" text="Error" /> | `states`, `on`, `onStart`, `onProcess` or `onEnd` has the wrong type | `SuperState.state: '<field>' must be a <type>.` |
+| <Badge type="danger" text="Error" /> | `states`, `on`, `onStart`, `onProcess`, `onEnd` or `record` has the wrong type | `SuperState.state: '<field>' must be a <type>.` |
 | <Badge type="danger" text="Error" /> | `initial` is not a string | `SuperState.state: 'initial' must be a state's name.` |
 | <Badge type="danger" text="Error" /> | `duration` is negative, or a `{ min, max }` with `min > max` | `SuperState.state: 'duration' must be seconds (0 or more) or { min, max }.` |
 | <Badge type="danger" text="Error" /> | `onTimeUp` is not a name or a function | `SuperState.state: 'onTimeUp' must be a state's name or a function.` |
@@ -80,7 +84,7 @@ Returns the checked [`State`](/guide/typing#state).
 ```luau
 S.withMemory<Memory>(
 	factory: (context: Context, data: any) -> Memory -- Makes the state's memory on each entry
-): MemoryBuilder<Context, Event, Name, Memory>
+): MemoryBuilder<Context, Event, Name, Memory, Record>
 ```
 
 Gives the next state data of its own. `factory` runs each time the state is entered, before `onStart`, and what it
@@ -120,7 +124,7 @@ end):state({
 ### MemoryBuilder <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau
-MemoryBuilder:state(definition: StateDefinition<Context, Event, Name, Memory>): State<Context, Event, Name>
+MemoryBuilder:state(definition: StateDefinition<Context, Event, Name, Memory, Record>): State<Context, Event, Name, Record>
 ```
 
 Checks and freezes the state, as [`state`](#state) does, with the memory factory attached. Every function of
@@ -130,7 +134,7 @@ Checks and freezes the state, as [`state`](#state) does, with the memory factory
 ## tree <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau
-S.tree(definition: TreeDefinition<Context, Event, Name>): Tree<Context, Event, Name>
+S.tree(definition: TreeDefinition<Context, Event, Name, Record>): Tree<Context, Event, Name, Record>
 ```
 
 Checks the whole tree, indexes every state by name, and freezes it. Build it once and share it between every machine.
@@ -171,10 +175,10 @@ Return `nil` instead to stay, or to pass an event on to the outer states.
 
 ```luau
 S.new(
-	tree: Tree<Context, Event, Name>, -- The tree to run
+	tree: Tree<Context, Event, Name, Record>, -- The tree to run
 	context: Context, -- The data shared by every state of this machine
-	options: MachineOptions<Context, Name>? -- The start time, hooks, random source and move limit
-): Machine<Context, Event, Name>
+	options: MachineOptions<Context, Name, Record>? -- The start time, hooks, random source, move limit and history
+): Machine<Context, Event, Name, Record>
 ```
 
 Makes a machine and starts it: it enters the tree's `initial` state and its initial children at once, at
@@ -186,3 +190,4 @@ Returns the started [`Machine`](/guide/machines).
 | --- | --- | --- |
 | <Badge type="danger" text="Error" /> | `tree` was not made with `tree` | `SuperState.new: the tree must be made with tree.` |
 | <Badge type="danger" text="Error" /> | `options.maxMoves` is less than 1 | `SuperState.new: 'maxMoves' must be 1 or more.` |
+| <Badge type="danger" text="Error" /> | `options.history` was not made with `history` | `SuperState.new: 'history' must be made with history.` |

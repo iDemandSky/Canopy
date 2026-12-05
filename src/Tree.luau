@@ -14,6 +14,7 @@ const FIELDS: { [string]: string } = table.freeze({
 	onStart = "function",
 	onProcess = "function",
 	onEnd = "function",
+	record = "function",
 }) :: any
 
 const function isHandler(handler: any): boolean
