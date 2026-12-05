@@ -99,6 +99,24 @@ whether the tree has `target`.
 | --- | --- | --- |
 | <Badge type="warning" text="Warning" /> | The tree has no state named `target` (once per tree and name) | `SuperState: '<target>' is not in the tree, so the machine stays where it is.` |
 
+### resetCooldown <Badge type="tip" text="Added in 0.1.0" />
+
+```luau
+machine:resetCooldown(name: Name?): ()
+```
+
+Ends the [cooldown](/guide/states#cooldowns) of `name`, or of every state when `name` is `nil`, so it can be entered at
+once.
+
+### forget <Badge type="tip" text="Added in 0.1.0" />
+
+```luau
+machine:forget(name: Name?): ()
+```
+
+Clears the child that `name` [remembers](/guide/states#remembering-a-child), or what every state remembers when `name`
+is `nil`, so the state enters its `initial` child again.
+
 ### stop <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau
@@ -121,12 +139,15 @@ Returns whether the machine is in `name`, or in a state inside it.
 ### canSend <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau
-machine:canSend(event: Event): boolean
+machine:canSend(event: Event, at: number?): boolean
 ```
 
 Returns whether a state the machine is in has a handler for `event`, without sending it or running anything. Use it to
 grey out a button, or to keep an input buffered until the machine can take it. A handler function counts, even though it
-may return `nil` and pass the event on, because finding out would mean calling it. A stopped machine returns `false`.
+may return `nil` and pass the event on, because finding out would mean calling it. A handler naming a state that is
+[cooling down](/guide/states#cooldowns) at `at`, the last process time by default, does not count. A stopped machine
+returns `false`.
+
 
 
 ### getPath <Badge type="tip" text="Added in 0.1.0" />
@@ -153,6 +174,24 @@ machine:getRun(name: Name): RunInfo<Name, Data>?
 
 Returns the [run](/guide/typing#runinfo) of `name` while the machine is in it, or `nil`. A state's memory is its own,
 so it is not included.
+
+### isCoolingDown <Badge type="tip" text="Added in 0.1.0" />
+
+```luau
+machine:isCoolingDown(name: Name, at: number?): boolean
+```
+
+Returns whether `name` was left less than its [`cooldown`](/guide/states#cooldowns) ago, at `at` or the last process
+time.
+
+### getCooldownEnd <Badge type="tip" text="Added in 0.1.0" />
+
+```luau
+machine:getCooldownEnd(name: Name): number?
+```
+
+Returns when `name` could be entered again after it was last left, even when that time has passed. Returns `nil` for a
+state with no cooldown, one never left, one the machine is in, or one whose cooldown was reset.
 
 ### isStopped <Badge type="tip" text="Added in 0.1.0" />
 

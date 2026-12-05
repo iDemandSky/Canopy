@@ -21,6 +21,8 @@ export type BuiltState = {
 	onProcess: ((any, any, number) -> any)?,
 	onEnd: ((any, any) -> ())?,
 	record: ((any, any) -> any)?,
+	remember: boolean?,
+	cooldown: number?,
 	memory: MemoryFactory?,
 }
 
@@ -31,6 +33,8 @@ export type BuiltTree = {
 	states: { [string]: BuiltState },
 	stateOf: { [string]: BuiltState },
 	pathOf: { [string]: { string } },
+	-- Whether any state has a `cooldown`, so a move in a tree without one skips the check.
+	hasCooldowns: boolean,
 }
 
 type State = BuiltState
@@ -45,6 +49,7 @@ const FIELDS: { [string]: string } = table.freeze({
 	onProcess = "function",
 	onEnd = "function",
 	record = "function",
+	remember = "boolean",
 }) :: any
 
 const function isHandler(handler: any): boolean
@@ -138,6 +143,14 @@ function api.state(definition: StateDefinition, memory: MemoryFactory?): State
 
 	if unchecked.duration ~= nil and not api.isValidDuration(unchecked.duration) then
 		error("SuperState.state: 'duration' must be seconds (0 or more) or { min, max }.", 3)
+	end
+
+	if unchecked.cooldown ~= nil then
+		const isNumber = type(unchecked.cooldown) == "number"
+
+		if not isNumber or unchecked.cooldown < 0 then
+			error("SuperState.state: 'cooldown' must be seconds, 0 or more.", 3)
+		end
 	end
 
 	if unchecked.onTimeUp ~= nil and not isHandler(unchecked.onTimeUp) then
@@ -264,8 +277,18 @@ function api.tree(definition: TreeDefinition): BuiltTree
 		error("SuperState.tree: 'initial' must be one of the outermost states.", 3)
 	end
 
+	local hasCooldowns = false
+
 	for name, state in stateOf do
 		const children = state.states
+
+		if state.cooldown then
+			hasCooldowns = true
+		end
+
+		if state.remember and not children then
+			error(`SuperState.tree: the state '{name}' remembers its child but holds no states.`, 3)
+		end
 		const hasValidInitial = children ~= nil and state.initial ~= nil and children[state.initial] ~= nil
 
 		if children and not hasValidInitial then
@@ -295,6 +318,7 @@ function api.tree(definition: TreeDefinition): BuiltTree
 			states = table.freeze(table.clone(definition.states)),
 			stateOf = table.freeze(stateOf),
 			pathOf = table.freeze(pathOf),
+			hasCooldowns = hasCooldowns,
 		},
 		TreeMethods
 	)

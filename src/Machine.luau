@@ -46,6 +46,10 @@ type Fields = {
 	isPolling: boolean,
 	-- Whether the machine moved, a handler ran or a time came up since `nextEndsAt` and `isPolling` were read. An `onProcess` that stays leaves them alone, because `process` keeps calling it until the machine moves.
 	isStale: boolean,
+	-- When each state that was left can be entered again, for states with a `cooldown`. Made by the first state left with one.
+	cooldownEndOf: { [string]: number }?,
+	-- The child each `remember` state was last in. Made by the first child left.
+	rememberedOf: { [string]: string }?,
 }
 
 type Self = typeof(setmetatable({}::Fields, Machine))
@@ -74,6 +78,11 @@ end
 
 const function enter(self: Self, name: string, data: any, at: number)
 	const state: State = self.tree.stateOf[name]
+
+	if state.cooldown and self.cooldownEndOf then
+		self.cooldownEndOf[name] = nil
+	end
+
 	const run: Run = {
 		name = name,
 		data = data,
@@ -121,6 +130,22 @@ const function exitLast(self: Self, at: number)
 		entryOf[run] = nil
 	end
 
+	if state.cooldown then
+		const cooldownEndOf = self.cooldownEndOf or {}
+
+		self.cooldownEndOf = cooldownEndOf
+		cooldownEndOf[name] = at + state.cooldown
+	end
+
+	const parentName = self.path[#self.path]
+
+	if parentName and self.tree.stateOf[parentName].remember then
+		const rememberedOf = self.rememberedOf or {}
+
+		self.rememberedOf = rememberedOf
+		rememberedOf[parentName] = name
+	end
+
 	if state.onEnd then
 		state.onEnd(self.context, run)
 	end
@@ -130,20 +155,8 @@ const function exitLast(self: Self, at: number)
 	end
 end
 
--- Leaves the states below the shared part of both paths (a target already in the path is left and entered again), then enters down to the target and its initial states.
-const function transition(self: Self, target: string, data: any, at: number): boolean
-	const targetPath: { string }? = self.tree.pathOf[target]
-
-	if not targetPath then
-		warnUnknown(self, target)
-
-		return false
-	end
-
-	self.isStale = true
-
-	const onChanged = self.hooks.onChanged
-	const previousPath = if onChanged then table.clone(self.path) else nil
+-- How many states at the top of the path a move to `targetPath` keeps. A target already in the path is left and entered again, so it is never kept.
+const function countShared(self: Self, targetPath: { string }): number
 	local shared = 0
 
 	while shared < #targetPath and self.path[shared + 1] == targetPath[shared + 1] do
@@ -154,6 +167,97 @@ const function transition(self: Self, target: string, data: any, at: number): bo
 		shared -= 1
 	end
 
+	return shared
+end
+
+-- The child entered below `name`: the one it remembers, else its `initial`. A child the machine is in now is about to be left and remembered, so it counts as remembered already.
+const function childToEnter(self: Self, name: string): string?
+	const state: State = self.tree.stateOf[name]
+
+	if not state.initial then
+		return nil
+	end
+
+	if not state.remember then
+		return state.initial
+	end
+
+	const index = table.find(self.path, name)
+	const current = if index then self.path[index + 1] else nil
+
+	if current then
+		return current
+	end
+
+	const rememberedOf = self.rememberedOf
+
+	return rememberedOf and rememberedOf[name] or state.initial
+end
+
+-- Whether `name` cannot be entered at `at` because of its cooldown. A state the machine is in would be left and entered again, which its cooldown refuses.
+const function isCoolingDown(self: Self, name: string, at: number): boolean
+	const cooldown = self.tree.stateOf[name].cooldown
+
+	if not cooldown then
+		return false
+	end
+
+	if table.find(self.path, name) then
+		return cooldown > 0
+	end
+
+	const cooldownEndOf = self.cooldownEndOf
+	const endsAt = cooldownEndOf and cooldownEndOf[name]
+
+	return endsAt ~= nil and at < endsAt
+end
+
+-- Whether a move to `target` would enter a state that is cooling down.
+const function isRefused(self: Self, target: string, targetPath: { string }, shared: number, at: number): boolean
+	if not self.tree.hasCooldowns then
+		return false
+	end
+
+	for index = shared + 1, #targetPath do
+		if isCoolingDown(self, targetPath[index], at) then
+			return true
+		end
+	end
+
+	local child = childToEnter(self, target)
+
+	while child do
+		if isCoolingDown(self, child, at) then
+			return true
+		end
+
+		child = childToEnter(self, child)
+	end
+
+	return false
+end
+
+-- Leaves the states below the shared part of both paths, then enters down to the target and its initial or remembered children. Returns whether it moved, and whether a cooldown refused the move.
+const function transition(self: Self, target: string, data: any, at: number): (boolean, boolean)
+	const targetPath: { string }? = self.tree.pathOf[target]
+
+	if not targetPath then
+		warnUnknown(self, target)
+
+		return false, false
+	end
+
+	const shared = countShared(self, targetPath)
+
+	if isRefused(self, target, targetPath, shared, at) then
+		return false, true
+	end
+
+	self.isStale = true
+
+	const onChanged = self.hooks.onChanged
+	const previousPath = if onChanged then table.clone(self.path) else nil
+
 	while #self.path > shared do
 		exitLast(self, at)
 	end
@@ -162,26 +266,28 @@ const function transition(self: Self, target: string, data: any, at: number): bo
 		enter(self, targetPath[index], data, at)
 	end
 
-	local state: State = self.tree.stateOf[target]
+	local child = childToEnter(self, target)
 
-	while state.initial do
-		enter(self, state.initial, data, at)
-		state = self.tree.stateOf[state.initial]
+	while child do
+		enter(self, child, data, at)
+		child = childToEnter(self, child)
 	end
 
 	if onChanged then
 		onChanged(self.context, table.clone(self.path), previousPath :: { string }, at)
 	end
 
-	return true
+	return true, false
 end
 
--- Runs one handler. Returns whether it moved the machine, and whether it handled the event (a function returning `nil` passes it on).
+-- Runs one handler. Returns whether it moved the machine, and whether it handled the event (a function returning `nil`, or a move a cooldown refuses, passes it on).
 const function handle(self: Self, handler: any, run: Run, data: any, at: number): (boolean, boolean)
 	self.isStale = true
 
 	if type(handler) == "string" then
-		return transition(self, handler, data, at), true
+		const hasMoved, isRefusedMove = transition(self, handler, data, at)
+
+		return hasMoved, not isRefusedMove
 	end
 
 	const call: (any, Run, any) -> any = handler
@@ -197,7 +303,9 @@ const function handle(self: Self, handler: any, run: Run, data: any, at: number)
 		return false, false
 	end
 
-	return transition(self, (goTo :: GoTo).target, (goTo :: GoTo).data, at), true
+	const hasMoved, isRefusedMove = transition(self, (goTo :: GoTo).target, (goTo :: GoTo).data, at)
+
+	return hasMoved, not isRefusedMove
 end
 
 -- Gives a handler from the state at `depth` outwards; the first state that handles it decides. `pick` reads the handler of a state for `key`, so no function is made per call.
@@ -295,7 +403,7 @@ const function step(self: Self, now: number): boolean
 			continue
 		end
 
-		if transition(self, goTo.target, goTo.data, now) then
+		if (transition(self, goTo.target, goTo.data, now)) then
 			return true
 		end
 	end
@@ -514,6 +622,58 @@ function Machine.goTo(self: Self, target: any, data: any?, at: number?): boolean
 	return hasMoved
 end
 
+-- Whether a move to `target` at `at` is one a cooldown refuses.
+const function isTargetRefused(self: Self, target: string, at: number): boolean
+	const targetPath = self.tree.pathOf[target]
+
+	if not targetPath then
+		return false
+	end
+
+	return isRefused(self, target, targetPath, countShared(self, targetPath), at)
+end
+
+function Machine.isCoolingDown(self: Self, name: any, at: number?): boolean
+	const cooldownEndOf = self.cooldownEndOf
+	const endsAt = cooldownEndOf and cooldownEndOf[name]
+
+	return endsAt ~= nil and (at or self.time) < endsAt
+end
+
+function Machine.getCooldownEnd(self: Self, name: any): number?
+	const cooldownEndOf = self.cooldownEndOf
+
+	return cooldownEndOf and cooldownEndOf[name]
+end
+
+function Machine.resetCooldown(self: Self, name: any?)
+	const cooldownEndOf = self.cooldownEndOf
+
+	if not cooldownEndOf then
+		return
+	end
+
+	if name == nil then
+		table.clear(cooldownEndOf)
+	else
+		cooldownEndOf[name] = nil
+	end
+end
+
+function Machine.forget(self: Self, name: any?)
+	const rememberedOf = self.rememberedOf
+
+	if not rememberedOf then
+		return
+	end
+
+	if name == nil then
+		table.clear(rememberedOf)
+	else
+		rememberedOf[name] = nil
+	end
+end
+
 function Machine.stop(self: Self)
 	if self.hasStopped then
 		return
@@ -535,13 +695,18 @@ function Machine.isIn(self: Self, name: any): boolean
 	return table.find(self.path, name) ~= nil
 end
 
-function Machine.canSend(self: Self, event: any): boolean
+function Machine.canSend(self: Self, event: any, at: number?): boolean
 	if self.hasStopped then
 		return false
 	end
 
 	for index = #self.path, 1, -1 do
 		const handler = pickEvent(self.tree.stateOf[self.path[index]], event)
+		const isTarget = type(handler) == "string"
+
+		if isTarget and isTargetRefused(self, handler, at or self.time) then
+			continue
+		end
 
 		if handler ~= nil then
 			return true

@@ -38,6 +38,8 @@ type StateDefinition<Context, Event, Name, Data, Memory, Record> = {
 	onProcess: ((context: Context, run: Run<Name, Data, Memory>, now: number) -> GoTo<Name, Data>?)?,
 	onEnd: ((context: Context, run: Run<Name, Data, Memory>) -> ())?,
 	record: ((context: Context, run: Run<Name, Data, Memory>) -> Record)?,
+	remember: boolean?,
+	cooldown: number?,
 }
 ```
 
@@ -52,6 +54,8 @@ type StateDefinition<Context, Event, Name, Data, Memory, Record> = {
 | `onProcess` | `(context, run, now) -> GoTo?` | `nil` | Runs on each [`process`](/guide/machines#process). Return a `goTo` to move. |
 | `onEnd` | `(context, run) -> ()` | `nil` | Runs when the state is left. |
 | `record` | `(context, run) -> Record` | `nil` | Adds each entry to the machine's [history](/guide/history#recording-a-state). |
+| `remember` | `boolean?` | `false` | Enters the child it was last in, rather than `initial`. See [Remembering a child](#remembering-a-child). |
+| `cooldown` | `number?` | `nil` | Seconds after leaving before it can be entered again. See [Cooldowns](#cooldowns). |
 
 The functions get:
 
@@ -135,9 +139,69 @@ const stunned = S.state({
 
 :::
 
+## Remembering a child
+
+A superstate with `remember = true` enters the child it was last in, rather than its `initial` child. Use it for
+something that an interruption should resume, such as a three-step attack cut off by a stun. The remembered child is
+used whenever the superstate is entered without a deeper target, including when it is entered again while the machine
+is in it. A move that names a child goes to that child.
+
+Each machine remembers on its own. [`forget`](/guide/machines#forget) clears what a state remembers, so it enters
+`initial` again.
+
+::: code-group
+
+```luau [ReplicatedStorage/CharacterStates.luau]
+const attacking = S.state({
+	initial = "first",
+	remember = true,
+	on = {
+		stunned = "stunned",
+	},
+	states = {
+		first = S.state({
+			on = {
+				next = "second",
+			},
+		}),
+		second = S.state({}),
+	},
+})
+```
+
+:::
+
+## Cooldowns
+
+A state with a `cooldown` cannot be entered again until that many seconds after it was left. A move that would enter it,
+at any depth, is refused and changes nothing:
+
+- an event or time-up handler that leads to it passes the event on to the outer states, as if the state had no
+  handler, so an outer state can offer a fallback;
+- [`goTo`](/guide/machines#goto) returns `false`;
+- a `goTo` returned from `onProcess` is ignored, and the next `onProcess` runs.
+
+Entering the state the machine is already in counts as entering it, so a skill with a cooldown cannot be restarted by
+sending its event again. The cooldown is measured with the time of the move, and runs in real time: [pausing or slowing
+the machine](/guide/machines#pausing-and-slowing) does not stretch it. Read it with
+[`isCoolingDown`](/guide/machines#iscoolingdown), and end it early with [`resetCooldown`](/guide/machines#resetcooldown).
+
+::: code-group
+
+```luau [ReplicatedStorage/CharacterStates.luau]
+const dashing = S.state({
+	cooldown = 2,
+	duration = 0.5,
+	onTimeUp = "walking",
+})
+```
+
+:::
+
 ## Memory
 
-A state built with [`withMemory`](/guide/setup#withmemory) has `run.memory`, made by its factory on each entry, before
+A state built with
+ [`withMemory`](/guide/setup#withmemory) has `run.memory`, made by its factory on each entry, before
 `onStart`, and dropped when the state is left. Without a factory, `run.memory` is `nil`.
 
 Memory is the state's own. A child cannot read its superstate's memory through its own `run`. Data that several states

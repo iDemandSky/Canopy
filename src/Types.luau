@@ -56,6 +56,10 @@ export type StateDefinition<Context, Event, Name, Data, Memory, Record> = {
 	onEnd: ((context: Context, run: Run<Name, Data, Memory>) -> ())?,
 	--- Records each entry in the machine's history, with what it returns.
 	record: ((context: Context, run: Run<Name, Data, Memory>) -> Record)?,
+	--- Enters the child it was last in, rather than `initial`, until `forget` clears it. Only for a state with `states`.
+	remember: boolean?,
+	--- Seconds after leaving before it can be entered again. A refused move passes the event to the outer states.
+	cooldown: number?,
 }
 
 --- A checked state, made with `state`. Only SuperState reads its fields.
@@ -147,8 +151,18 @@ export type Machine<Context, Event, Name, Data, Record = nil> = {
 	stop: (self: Machine<Context, Event, Name, Data, Record>) -> (),
 	--- Whether the machine is in `name`, or in a state inside it.
 	isIn: (self: Machine<Context, Event, Name, Data, Record>, name: Name) -> boolean,
-	--- Whether a state the machine is in has a handler for `event`, without sending it. A handler function counts even though it may pass the event on.
-	canSend: (self: Machine<Context, Event, Name, Data, Record>, event: Event) -> boolean,
+	--- Whether a state the machine is in has a handler for `event`, without sending it. A handler function counts even though it may pass the event on; a move to a state cooling down at `at` does not.
+	canSend: (self: Machine<Context, Event, Name, Data, Record>, event: Event, at: number?) -> boolean,
+	--- Whether `name` was left less than its `cooldown` ago, at `at` (the last process time by default).
+	isCoolingDown: (self: Machine<Context, Event, Name, Data, Record>, name: Name, at: number?) -> boolean,
+	--- When `name` could be entered again after it was last left, even if that time has passed. `nil` when it has no cooldown, was never left, is being run or was reset.
+
+	getCooldownEnd: (self: Machine<Context, Event, Name, Data, Record>, name: Name) -> number?,
+	--- Ends the cooldown of `name`, or of every state.
+	resetCooldown: (self: Machine<Context, Event, Name, Data, Record>, name: Name?) -> (),
+	--- Clears the child `name` remembers, or what every state remembers, so it enters `initial` again.
+	forget: (self: Machine<Context, Event, Name, Data, Record>, name: Name?) -> (),
+
 
 	isStopped: (self: Machine<Context, Event, Name, Data, Record>) -> boolean,
 	--- A copy of the names it is in, outermost first.
