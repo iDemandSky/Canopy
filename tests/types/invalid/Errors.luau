@@ -57,7 +57,6 @@ const _checked = SuperState.setup<<Context, Event, Name, nil, nil>>({
 	},
 })
 
-
 return function()
 	return misspelt, badTarget, badGoTo
 end

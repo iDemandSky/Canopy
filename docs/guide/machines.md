@@ -78,8 +78,8 @@ Returns whether the machine moved. A machine that is moving or stopped returns `
 | | Cause | Message |
 | --- | --- | --- |
 | <Badge type="warning" text="Warning" /> | `maxMoves` moves were made in one call | `SuperState: stopped after <moves> moves in one process, at '<path>'.` |
-| <Badge type="warning" text="Warning" /> | `onProcess` returned something that is not a `goTo` | `SuperState: '<name>' returned something that is not a goTo from onProcess.` |
-| <Badge type="warning" text="Warning" /> | A handler function returned something that is not a `goTo` | `SuperState: a handler of '<name>' returned something that is not a goTo.` |
+| <Badge type="warning" text="Warning" /> | `onProcess` returned something that is not a `goTo` or `stay` | `SuperState: '<name>' returned something that is not a goTo or stay from onProcess.` |
+| <Badge type="warning" text="Warning" /> | A handler function returned something that is not a `goTo` or `stay` | `SuperState: a handler of '<name>' returned something that is not a goTo or stay.` |
 
 ### goTo <Badge type="tip" text="Added in 0.1.0" />
 

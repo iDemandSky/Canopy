@@ -77,6 +77,14 @@ SuperState.isGoTo(value: unknown): boolean
 
 Returns whether `value` was made by `goTo`.
 
+### isStay <Badge type="tip" text="Added in 0.1.0" />
+
+```luau
+SuperState.isStay(value: unknown): boolean
+```
+
+Returns whether `value` was made by `stay`.
+
 ### isMachine <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau

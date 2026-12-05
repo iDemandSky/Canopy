@@ -35,10 +35,13 @@ export type GoTo<Name, Data> = {
 --- Seconds, or `{ min, max }` rolled on each entry.
 export type Duration = number | { number }
 
---- A state's name, or a function returning a `GoTo` (`nil` lets the outer states handle it).
+--- What a handler, `onTimeUp` function or `onProcess` returns, made with `stay`: the event is handled, and the machine stays where it is.
+export type Stay = { identifier: Identifier.StayIdentifier }
+
+--- A state's name, or a function returning a `GoTo` to move, `Stay` to take the event without moving, or `nil` to let the outer states handle it.
 export type Handler<Context, Name, Data, Memory> =
 	| Name
-	| (context: Context, run: Run<Name, Data, Memory>, data: Data?) -> GoTo<Name, Data>?
+	| (context: Context, run: Run<Name, Data, Memory>, data: Data?) -> (GoTo<Name, Data> | Stay)?
 
 --- A state as given to `state`.
 export type StateDefinition<Context, Event, Name, Data, Memory, Record> = {
@@ -51,8 +54,8 @@ export type StateDefinition<Context, Event, Name, Data, Memory, Record> = {
 	--- Handles the end of `duration`; `nil` passes it to the outer states.
 	onTimeUp: Handler<Context, Name, Data, Memory>?,
 	onStart: ((context: Context, run: Run<Name, Data, Memory>) -> ())?,
-	--- Returns a `GoTo` to change state, or `nil` to stay.
-	onProcess: ((context: Context, run: Run<Name, Data, Memory>, now: number) -> GoTo<Name, Data>?)?,
+	--- Returns a `GoTo` to change state, or `nil` (or `Stay`) to stay.
+	onProcess: ((context: Context, run: Run<Name, Data, Memory>, now: number) -> (GoTo<Name, Data> | Stay)?)?,
 	onEnd: ((context: Context, run: Run<Name, Data, Memory>) -> ())?,
 	--- Records each entry in the machine's history, with what it returns.
 	record: ((context: Context, run: Run<Name, Data, Memory>) -> Record)?,
@@ -279,6 +282,9 @@ export type Setup<Context, Event, Name, Data, Record = nil> = {
 	) -> Tree<Context, Event, Name, Data, Record>,
 	--- Where a state leads, returned from `onProcess` or a handler. `data` reaches every state entered.
 	goTo: (target: Name, data: Data?) -> GoTo<Name, Data>,
+	--- What a handler returns to take an event without moving, so the outer states do not handle it.
+	stay: () -> Stay,
+
 	--- A started machine in the tree's `initial` state and its initial children.
 	new: (
 		tree: Tree<Context, Event, Name, Data, Record>,

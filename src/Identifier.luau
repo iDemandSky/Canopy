@@ -5,6 +5,7 @@ export type GoToIdentifier = { _kind: "GoTo" }
 export type MachineIdentifier = { _kind: "Machine" }
 export type HistoryIdentifier = { _kind: "History" }
 export type GroupIdentifier = { _kind: "Group" }
+export type StayIdentifier = { _kind: "Stay" }
 
 const state: StateIdentifier = table.freeze({
 	_kind = "State",
@@ -30,7 +31,13 @@ const group: GroupIdentifier = table.freeze({
 	_kind = "Group",
 }) :: any
 
+const stay: StayIdentifier = table.freeze({
+	_kind = "Stay",
+}) :: any
+
 return table.freeze({
+	stay = stay,
+
 	group = group,
 
 	state = state,

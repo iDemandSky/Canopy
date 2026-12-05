@@ -70,6 +70,7 @@ type Setup<Context, Event, Name, Data, Record = nil> = {
 	withMemory: <Memory>(factory: (context: Context, data: Data?) -> Memory) -> MemoryBuilder<Context, Event, Name, Data, Memory, Record>,
 	tree: (definition: TreeDefinition<Context, Event, Name, Data, Record>) -> Tree<Context, Event, Name, Data, Record>,
 	goTo: (target: Name, data: Data?) -> GoTo<Name, Data>,
+	stay: () -> Stay,
 	new: (tree: Tree<Context, Event, Name, Data, Record>, context: Context, options: MachineOptions<Context, Event, Name, Data, Record>?) -> Machine<Context, Event, Name, Data, Record>,
 	restore: (tree: Tree<Context, Event, Name, Data, Record>, context: Context, snapshot: Snapshot<Name, Data>, options: MachineOptions<Context, Event, Name, Data, Record>?) -> Machine<Context, Event, Name, Data, Record>,
 	group: () -> Group<Context, Event, Name, Data, Record>,
@@ -197,11 +198,33 @@ S.goTo(
 ```
 
 Makes a [`GoTo`](/guide/typing#goto), the value that `onProcess` and handler functions return to move the machine.
-Return `nil` instead to stay, or to pass an event on to the outer states.
+Return [`stay`](#stay) to take an event without moving, or `nil` to pass it on to the outer states.
 
 | | Cause | Message |
 | --- | --- | --- |
 | <Badge type="danger" text="Error" /> | `target` is not a string | `SuperState.goTo: the target is a state's name.` |
+
+## stay <Badge type="tip" text="Added in 0.1.0" />
+
+```luau
+S.stay(): Stay
+```
+
+Makes a `Stay`, which a handler function returns to take an event, or a time-up, without moving. The event stops at
+that state: the outer states never see it, as when a handler returns a `goTo`. Returning `nil` instead passes it on.
+
+From `onProcess`, `stay` does the same as `nil`: the machine does not move, and the next state's `onProcess` runs.
+
+```luau
+on = {
+	-- Blocking takes the hit, so the outer `fighting` state does not flinch.
+	hit = function(context, run, attacker)
+		context.blockedHits += 1
+
+		return S.stay()
+	end,
+},
+```
 
 ## new <Badge type="tip" text="Added in 0.1.0" />
 

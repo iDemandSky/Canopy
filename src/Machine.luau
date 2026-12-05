@@ -339,8 +339,12 @@ const function handle(self: Self, handler: any, run: Run, data: any, at: number)
 		return false, false
 	end
 
+	if Tree.isStay(goTo) then
+		return false, true
+	end
+
 	if not Tree.isGoTo(goTo) then
-		report(`SuperState: a handler of '{run.name}' returned something that is not a goTo.`)
+		report(`SuperState: a handler of '{run.name}' returned something that is not a goTo or stay.`)
 
 		return false, false
 	end
@@ -506,8 +510,12 @@ const function step(self: Self, now: number): boolean
 			continue
 		end
 
+		if Tree.isStay(goTo) then
+			continue
+		end
+
 		if not Tree.isGoTo(goTo) then
-			report(`SuperState: '{run.name}' returned something that is not a goTo from onProcess.`)
+			report(`SuperState: '{run.name}' returned something that is not a goTo or stay from onProcess.`)
 
 			continue
 		end

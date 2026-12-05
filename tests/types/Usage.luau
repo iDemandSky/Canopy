@@ -13,7 +13,6 @@ const S = SuperState.setup<<Context, Event, Name, Model, nil>>({
 	},
 })
 
-
 const active = S.withMemory(function(context, data)
 	return {
 		hits = 0,
@@ -58,6 +57,9 @@ const tree = S.tree({
 					on = {
 						landed = function(context, run, data)
 							return S.goTo("free")
+						end,
+						knockedBack = function(context, run, data)
+							return S.stay()
 						end,
 					},
 				}),

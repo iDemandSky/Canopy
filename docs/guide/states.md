@@ -35,7 +35,7 @@ type StateDefinition<Context, Event, Name, Data, Memory, Record> = {
 	on: { [Event]: Handler<Context, Name, Data, Memory> }?,
 	onTimeUp: Handler<Context, Name, Data, Memory>?,
 	onStart: ((context: Context, run: Run<Name, Data, Memory>) -> ())?,
-	onProcess: ((context: Context, run: Run<Name, Data, Memory>, now: number) -> GoTo<Name, Data>?)?,
+	onProcess: ((context: Context, run: Run<Name, Data, Memory>, now: number) -> (GoTo<Name, Data> | Stay)?)?,
 	onEnd: ((context: Context, run: Run<Name, Data, Memory>) -> ())?,
 	record: ((context: Context, run: Run<Name, Data, Memory>) -> Record)?,
 	remember: boolean?,
@@ -51,7 +51,7 @@ type StateDefinition<Context, Event, Name, Data, Memory, Record> = {
 | `on` | `{ [Event]: Handler }?` | `nil` | The [handler](#handlers) for each event this state handles. |
 | `onTimeUp` | [`Handler`](/guide/typing#handler)`?` | `nil` | Handles the end of `duration`, in this state or a child. |
 | `onStart` | `(context, run) -> ()` | `nil` | Runs when the state is entered. |
-| `onProcess` | `(context, run, now) -> GoTo?` | `nil` | Runs on each [`process`](/guide/machines#process). Return a `goTo` to move. |
+| `onProcess` | `(context, run, now) -> (GoTo \| Stay)?` | `nil` | Runs on each [`process`](/guide/machines#process). Return a `goTo` to move. `stay` and `nil` both let the next `onProcess` run. |
 | `onEnd` | `(context, run) -> ()` | `nil` | Runs when the state is left. |
 | `record` | `(context, run) -> Record` | `nil` | Adds each entry to the machine's [history](/guide/history#recording-a-state). |
 | `remember` | `boolean?` | `false` | Enters the child it was last in, rather than `initial`. See [Remembering a child](#remembering-a-child). |
@@ -95,8 +95,9 @@ const fighting = S.state({
 A handler decides what an event does. It is one of:
 
 - **A state's name.** The machine moves to that state.
-- **A function** `(context: Context, run: Run<Name, Data, Memory>, data: Data?) -> GoTo<Name, Data>?`. Return
-  [`S.goTo(name, data)`](/guide/setup#goto) to move, or `nil` to pass the event on to the outer states.
+- **A function** `(context: Context, run: Run<Name, Data, Memory>, data: Data?) -> (GoTo<Name, Data> | Stay)?`.
+  Return [`S.goTo(name, data)`](/guide/setup#goto) to move, [`S.stay()`](/guide/setup#stay) to take the event without
+  moving, or `nil` to pass the event on to the outer states.
 
 An event goes to the innermost active state first, then to each superstate outwards. The first state whose handler
 takes it decides, and the states outside it never see the event. An event that no state takes does nothing.
@@ -109,6 +110,12 @@ const chasing = S.state({
 		-- Only a hit from the target interrupts the chase; any other hit goes up to `fighting`.
 		hit = function(context, run, attacker)
 			return if attacker == context.target then S.goTo("attacking") else nil
+		end,
+		-- A taunt is ignored while chasing, so `fighting` never sees it.
+		taunted = function(context, run)
+			context.angerLevel += 1
+
+			return S.stay()
 		end,
 	},
 })

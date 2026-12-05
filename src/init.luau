@@ -7,6 +7,8 @@ const Types = require("@self/Types")
 export type Run<Name, Data, Memory> = Types.Run<Name, Data, Memory>
 export type RunInfo<Name, Data> = Types.RunInfo<Name, Data>
 export type GoTo<Name, Data> = Types.GoTo<Name, Data>
+export type Stay = Types.Stay
+
 export type Duration = Types.Duration
 export type Handler<Context, Name, Data, Memory> = Types.Handler<Context, Name, Data, Memory>
 export type StateDefinition<Context, Event, Name, Data, Memory, Record> = Types.StateDefinition<Context, Event, Name, Data, Memory, Record>
@@ -54,6 +56,9 @@ const function makeBuilders(events: EventSet?)
 		end,
 		goTo = function(target: string, data: any?)
 			return Tree.goTo(target, data)
+		end,
+		stay = function()
+			return Tree.STAY
 		end,
 		new = function(
 			tree: Types.Tree<any, any, any, any, any>,
@@ -112,6 +117,7 @@ return table.freeze({
 	isState = Tree.isState,
 	isTree = Tree.isTree,
 	isGoTo = Tree.isGoTo,
+	isStay = Tree.isStay,
 	isMachine = Machine.isMachine,
 	isHistory = History.isHistory,
 	isGroup = Group.isGroup,

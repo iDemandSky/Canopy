@@ -114,6 +114,16 @@ type GoTo<Name, Data> = {
 
 Where a state leads, made with [`S.goTo`](/guide/setup#goto).
 
+### Stay <Badge type="tip" text="Added in 0.1.0" />
+
+```luau
+type Stay = {
+	identifier: StayIdentifier,
+}
+```
+
+Takes an event without moving, made with [`S.stay`](/guide/setup#stay).
+
 ### Duration <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau
@@ -125,10 +135,10 @@ Seconds, or `{ min, max }` rolled on each entry.
 ### Handler <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau
-type Handler<Context, Name, Data, Memory> = Name | (context: Context, run: Run<Name, Data, Memory>, data: Data?) -> GoTo<Name, Data>?
+type Handler<Context, Name, Data, Memory> = Name | (context: Context, run: Run<Name, Data, Memory>, data: Data?) -> (GoTo<Name, Data> | Stay)?
 ```
 
-A state's name, or a function that returns a [`GoTo`](#goto), or `nil` to let the outer states handle it. See
+A state's name, or a function that returns a [`GoTo`](#goto), a [`Stay`](#stay), or `nil` to let the outer states handle it. See
 [Handlers](/guide/states#handlers).
 
 ### State <Badge type="tip" text="Added in 0.1.0" />

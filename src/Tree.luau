@@ -84,7 +84,22 @@ function api.isTree(value: unknown): boolean
 	return (value :: any).identifier == Identifier.tree
 end
 
+--- The one `Stay`, shared because it carries nothing.
+api.STAY = table.freeze({
+	identifier = Identifier.stay,
+})
+
+--- Whether `value` was made by `stay`.
+function api.isStay(value: unknown): boolean
+	if type(value) ~= "table" then
+		return false
+	end
+
+	return (value :: any).identifier == Identifier.stay
+end
+
 --- Whether `value` was made by `goTo`.
+
 function api.isGoTo(value: unknown): boolean
 	if type(value) ~= "table" then
 		return false

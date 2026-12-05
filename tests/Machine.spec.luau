@@ -794,4 +794,80 @@ describe(
 	end
 )
 
+describe(
+	"stay",
+	function()
+		it(
+			"takes an event without moving, so the outer state does not handle it",
+			function()
+				local used = 0
+				const tree = S.tree({
+					initial = "outer",
+					states = {
+						outer = S.state({
+							initial = "inner",
+							on = {
+								attack = "other",
+							},
+							states = {
+								inner = S.state({
+									on = {
+										attack = function()
+											used += 1
+
+											return S.stay()
+										end,
+									},
+								}),
+							},
+						}),
+						other = S.state({}),
+					},
+				})
+				const machine = S.new(
+					tree,
+					{},
+					{
+						trace = 1,
+					}
+				)
+
+				expect(machine:send("attack")).toBe(false)
+				expect(used).toBe(1)
+				expect(machine:getLeaf()).toBe("inner")
+				expect(machine:getTrace()[1].handledBy).toBe("inner")
+				expect(SuperState.isStay(S.stay())).toBe(true)
+			end
+		)
+
+		it(
+			"keeps a time-up from passing outwards",
+			function()
+				const tree = S.tree({
+					initial = "outer",
+					states = {
+						outer = S.state({
+							initial = "inner",
+							onTimeUp = "other",
+							states = {
+								inner = S.state({
+									duration = 1,
+									onTimeUp = function()
+										return S.stay()
+									end,
+								}),
+							},
+						}),
+						other = S.state({}),
+					},
+				})
+				const machine = S.new(tree, {})
+
+				expect(machine:process(1)).toBe(false)
+				expect(machine:getLeaf()).toBe("inner")
+			end
+		)
+	end
+)
+
 return nil
