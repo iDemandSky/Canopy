@@ -9,6 +9,10 @@ type State = Tree.BuiltState
 
 const DEFAULT_MAX_MOVES = 16
 
+-- The hooks of a machine made without any, shared so each machine does not make its own empty table.
+-- Frozen tables read as read-only, so the cast lets it stand in for any machine's hooks.
+const NO_HOOKS: Types.Hooks<any, any, any> = table.freeze({}) :: any
+
 -- `warn` is missing outside Roblox.
 const report: (string) -> () = (warn :: any) or print
 
@@ -27,14 +31,21 @@ type Fields = {
 	random: Random?,
 	maxMoves: number,
 	history: Types.History<any, any>?,
-	-- The history entry of each recorded run, so leaving the state can set `leftAt`.
-	entryOf: { [Run]: Types.HistoryEntry<any, any> },
+	-- The history entry of each recorded run, so leaving the state can set `leftAt`. Only made with a history.
+	entryOf: { [Run]: Types.HistoryEntry<any, any> }?,
 	path: { string },
 	runs: { Run },
 	time: number,
 	isBusy: boolean,
 	hasStopped: boolean,
-	queue: { Queued },
+	-- Made by the first call that has to wait.
+	queue: { Queued }?,
+	-- The earliest `endsAt` of the runs whose time is not up, so an idle `process` checks one number.
+	nextEndsAt: number,
+	-- Whether a state the machine is in has `onProcess`, which `process` must call every time.
+	isPolling: boolean,
+	-- Whether the machine moved, a handler ran or a time came up since `nextEndsAt` and `isPolling` were read. An `onProcess` that stays leaves them alone, because `process` keeps calling it until the machine moves.
+	isStale: boolean,
 }
 
 type Self = typeof(setmetatable({}::Fields, Machine))
@@ -83,7 +94,9 @@ const function enter(self: Self, name: string, data: any, at: number)
 			leftAt = nil,
 		}
 
-		self.entryOf[run] = entry
+		const entryOf = self.entryOf :: { [Run]: Types.HistoryEntry<any, any> }
+
+		entryOf[run] = entry
 		History.push(self.history :: any, entry)
 	end
 
@@ -100,11 +113,12 @@ const function exitLast(self: Self, at: number)
 	const name = table.remove(self.path) :: string
 	const run = table.remove(self.runs) :: Run
 	const state: State = self.tree.stateOf[name]
-	const entry = self.entryOf[run]
+	const entryOf = self.entryOf
+	const entry = entryOf and entryOf[run]
 
-	if entry then
+	if entryOf and entry then
 		entry.leftAt = at
-		self.entryOf[run] = nil
+		entryOf[run] = nil
 	end
 
 	if state.onEnd then
@@ -126,7 +140,10 @@ const function transition(self: Self, target: string, data: any, at: number): bo
 		return false
 	end
 
-	const previousPath = table.clone(self.path)
+	self.isStale = true
+
+	const onChanged = self.hooks.onChanged
+	const previousPath = if onChanged then table.clone(self.path) else nil
 	local shared = 0
 
 	while shared < #targetPath and self.path[shared + 1] == targetPath[shared + 1] do
@@ -152,8 +169,8 @@ const function transition(self: Self, target: string, data: any, at: number): bo
 		state = self.tree.stateOf[state.initial]
 	end
 
-	if self.hooks.onChanged then
-		self.hooks.onChanged(self.context, table.clone(self.path), previousPath, at)
+	if onChanged then
+		onChanged(self.context, table.clone(self.path), previousPath :: { string }, at)
 	end
 
 	return true
@@ -161,6 +178,8 @@ end
 
 -- Runs one handler. Returns whether it moved the machine, and whether it handled the event (a function returning `nil` passes it on).
 const function handle(self: Self, handler: any, run: Run, data: any, at: number): (boolean, boolean)
+	self.isStale = true
+
 	if type(handler) == "string" then
 		return transition(self, handler, data, at), true
 	end
@@ -181,11 +200,18 @@ const function handle(self: Self, handler: any, run: Run, data: any, at: number)
 	return transition(self, (goTo :: GoTo).target, (goTo :: GoTo).data, at), true
 end
 
--- Gives a handler from the state at `depth` outwards; the first state that handles it decides.
-const function dispatch(self: Self, pick: (state: State) -> any, data: any, at: number, depth: number): boolean
+-- Gives a handler from the state at `depth` outwards; the first state that handles it decides. `pick` reads the handler of a state for `key`, so no function is made per call.
+const function dispatch(
+	self: Self,
+	pick: (state: State, key: any) -> any,
+	key: any,
+	data: any,
+	at: number,
+	depth: number
+): boolean
 	for index = depth, 1, -1 do
 		const state: State = self.tree.stateOf[self.path[index]]
-		const handler = pick(state)
+		const handler = pick(state, key)
 
 		if handler ~= nil then
 			const hasMoved, isHandled = handle(self, handler, self.runs[index], data, at)
@@ -199,25 +225,29 @@ const function dispatch(self: Self, pick: (state: State) -> any, data: any, at: 
 	return false
 end
 
-const function sendEvent(self: Self, event: any, data: any, at: number): boolean
-	return dispatch(
-		self,
-		function(state)
-			return state.on and state.on[event]
-		end,
-		data,
-		at,
-		#self.path
-	)
+const function pickEvent(state: State, event: any): any
+	const on = state.on
+
+	return on and on[event]
 end
 
-const function pickTimeUp(state: State): any
+const function pickTimeUp(state: State, _: any): any
 	return state.onTimeUp
 end
 
+const function sendEvent(self: Self, event: any, data: any, at: number): boolean
+	return dispatch(self, pickEvent, event, data, at, #self.path)
+end
+
 const function flush(self: Self)
-	while #self.queue > 0 and not self.hasStopped do
-		const queued = table.remove(self.queue, 1) :: Queued
+	const queue = self.queue
+
+	if not queue then
+		return
+	end
+
+	while #queue > 0 and not self.hasStopped do
+		const queued = table.remove(queue, 1) :: Queued
 
 		self.isBusy = true
 
@@ -238,8 +268,9 @@ const function step(self: Self, now: number): boolean
 
 		if hasEnded then
 			run.isTimeUp = true
+			self.isStale = true
 
-			if dispatch(self, pickTimeUp, nil, run.endsAt, index) then
+			if dispatch(self, pickTimeUp, nil, nil, run.endsAt, index) then
 				return true
 			end
 		end
@@ -272,6 +303,37 @@ const function step(self: Self, now: number): boolean
 	return false
 end
 
+-- Reads again what an idle `process` checks. Called once user code has run, because `onStart` and handlers may change `endsAt`.
+const function refresh(self: Self)
+	local nextEndsAt = math.huge
+	local isPolling = false
+
+	for _, run in self.runs do
+		const isWaiting = not run.isTimeUp and run.endsAt < nextEndsAt
+
+		if isWaiting then
+			nextEndsAt = run.endsAt
+		end
+
+		if self.tree.stateOf[run.name].onProcess then
+			isPolling = true
+		end
+	end
+
+	self.nextEndsAt = nextEndsAt
+	self.isPolling = isPolling
+	self.isStale = false
+end
+
+-- Runs the calls that waited, then reads again what an idle `process` checks if it may have changed.
+const function settle(self: Self)
+	flush(self)
+
+	if self.isStale then
+		refresh(self)
+	end
+end
+
 --- A started machine in the tree's `initial` state and its initial children.
 function Machine.new(
 	tree: Types.Tree<any, any, any, any, any>,
@@ -293,30 +355,38 @@ function Machine.new(
 		error("SuperState.new: 'history' must be made with history.", 3)
 	end
 
-	const self: Self = setmetatable(
-		{
-			identifier = Identifier.machine,
-			tree = tree :: any,
-			context = context,
-			hooks = given.hooks or {},
-			random = given.random,
-			maxMoves = maxMoves,
-			history = given.history,
-			entryOf = {},
-			path = {},
-			runs = {},
-			time = given.at or 0,
-			isBusy = false,
-			hasStopped = false,
-			queue = {},
-		} :: Fields,
-		Machine
-	)
+	-- Only the fields every machine has are in the constructor, because Luau sizes the table for every key listed there, `nil` ones included, and 17 keys would double it. The optional ones are set below when given.
+	const fields = {
+		identifier = Identifier.machine,
+		tree = tree :: any,
+		context = context,
+		hooks = given.hooks or NO_HOOKS,
+		maxMoves = maxMoves,
+		path = {},
+		runs = {},
+		time = given.at or 0,
+		isBusy = false,
+		hasStopped = false,
+		nextEndsAt = math.huge,
+		isPolling = false,
+		isStale = true,
+	} :: Fields
+
+	if given.random then
+		fields.random = given.random
+	end
+
+	if given.history then
+		fields.history = given.history
+		fields.entryOf = {}
+	end
+
+	const self: Self = setmetatable(fields, Machine)
 
 	self.isBusy = true
 	transition(self, tree.initial, nil, self.time)
 	self.isBusy = false
-	flush(self)
+	settle(self)
 
 	-- `Types.Machine` is the public face of these methods.
 	return self :: any
@@ -337,6 +407,12 @@ function Machine.process(self: Self, now: number): boolean
 	end
 
 	self.time = now
+
+	const isIdle = not self.isPolling and now < self.nextEndsAt
+
+	if isIdle then
+		return false
+	end
 
 	local moves = 0
 
@@ -365,6 +441,10 @@ function Machine.process(self: Self, now: number): boolean
 		end
 	end
 
+	if self.isStale then
+		refresh(self)
+	end
+
 	return moves > 0
 end
 
@@ -376,8 +456,11 @@ function Machine.send(self: Self, event: any, data: any?, at: number?): boolean
 	const time = at or self.time
 
 	if self.isBusy then
+		const queue = self.queue or {}
+
+		self.queue = queue
 		table.insert(
-			self.queue,
+			queue,
 			{
 				event = event,
 				data = data,
@@ -393,7 +476,7 @@ function Machine.send(self: Self, event: any, data: any?, at: number?): boolean
 	const hasMoved = sendEvent(self, event, data, time)
 
 	self.isBusy = false
-	flush(self)
+	settle(self)
 
 	return hasMoved
 end
@@ -406,8 +489,11 @@ function Machine.goTo(self: Self, target: any, data: any?, at: number?): boolean
 	const time = at or self.time
 
 	if self.isBusy then
+		const queue = self.queue or {}
+
+		self.queue = queue
 		table.insert(
-			self.queue,
+			queue,
 			{
 				target = target,
 				data = data,
@@ -423,7 +509,7 @@ function Machine.goTo(self: Self, target: any, data: any?, at: number?): boolean
 	const hasMoved = transition(self, target, data, time)
 
 	self.isBusy = false
-	flush(self)
+	settle(self)
 
 	return hasMoved
 end
@@ -435,7 +521,10 @@ function Machine.stop(self: Self)
 
 	self.hasStopped = true
 	self.isBusy = true
-	table.clear(self.queue)
+
+	if self.queue then
+		table.clear(self.queue)
+	end
 
 	while #self.path > 0 do
 		exitLast(self, self.time)

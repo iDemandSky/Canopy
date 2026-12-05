@@ -561,6 +561,85 @@ describe(
 		)
 
 		it(
+			"reaches an end that onStart moved, and skips the processes before it",
+			function()
+				const tree = S.tree({
+					initial = "a",
+					states = {
+						a = S.state({
+							duration = 10,
+							onTimeUp = "b",
+							onStart = function(_, run)
+								run.endsAt = run.startedAt + 1
+							end,
+						}),
+						b = S.state({}),
+					},
+				})
+				const machine = newLogMachine(tree)
+
+				expect(machine:process(0.5)).toBe(false)
+				expect(machine:process(1)).toBe(true)
+				expect(machine:isIn("b")).toBe(true)
+			end
+		)
+
+		it(
+			"reaches an end that a handler changed while passing the event on",
+			function()
+				const tree = S.tree({
+					initial = "a",
+					states = {
+						a = S.state({
+							onTimeUp = "b",
+							on = {
+								delay = function(_, run)
+									run.endsAt = 3
+
+									return nil
+								end,
+							},
+						}),
+						b = S.state({}),
+					},
+				})
+				const machine = newLogMachine(tree)
+
+				expect(machine:send("delay")).toBe(false)
+				expect(machine:process(2)).toBe(false)
+				expect(machine:process(3)).toBe(true)
+				expect(machine:isIn("b")).toBe(true)
+			end
+		)
+
+		it(
+			"times a state entered from onProcess, once the polling state is left",
+			function()
+				const tree = S.tree({
+					initial = "a",
+					states = {
+						a = S.state({
+							onProcess = function()
+								return S.goTo("b")
+							end,
+						}),
+						b = S.state({
+							duration = 2,
+							onTimeUp = "c",
+						}),
+						c = S.state({}),
+					},
+				})
+				const machine = newLogMachine(tree)
+
+				expect(machine:process(0)).toBe(true)
+				expect(machine:process(1)).toBe(false)
+				expect(machine:process(2)).toBe(true)
+				expect(machine:isIn("c")).toBe(true)
+			end
+		)
+
+		it(
 			"queues a goTo made from inside a state's function",
 			function()
 				local machine: any = nil
