@@ -220,4 +220,45 @@ describe(
 	end
 )
 
+describe(
+	"group benchmark",
+	function()
+		it(
+			"measures a group, per machine in it",
+			function()
+				const waiting = Bench.S.group()
+				const timed = Bench.S.group()
+
+				for _, machine in Bench.machines(Bench.trees.waiting) do
+					waiting:add(machine)
+				end
+
+				for _, machine in Bench.machines(Bench.trees.timed) do
+					timed:add(machine)
+				end
+
+				Bench.measure(
+					"group",
+					"process, every machine waiting",
+					function(index, round)
+						if index == 1 then
+							waiting:process(round)
+						end
+					end
+				)
+
+				Bench.measure(
+					"group",
+					"process, every machine due and moving",
+					function(index, round)
+						if index == 1 then
+							timed:process(round)
+						end
+					end
+				)
+			end
+		)
+	end
+)
+
 return nil

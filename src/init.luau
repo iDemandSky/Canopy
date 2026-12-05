@@ -1,3 +1,4 @@
+const Group = require("@self/Group")
 const History = require("@self/History")
 const Machine = require("@self/Machine")
 const Tree = require("@self/Tree")
@@ -23,6 +24,7 @@ export type MachineOptions<Context, Event, Name, Data, Record = nil> = Types.Mac
 export type Machine<Context, Event, Name, Data, Record = nil> = Types.Machine<Context, Event, Name, Data, Record>
 export type MemoryBuilder<Context, Event, Name, Data, Memory, Record = nil> = Types.MemoryBuilder<Context, Event, Name, Data, Memory, Record>
 export type Setup<Context, Event, Name, Data, Record = nil> = Types.Setup<Context, Event, Name, Data, Record>
+export type Group<Context, Event, Name, Data, Record = nil> = Types.Group<Context, Event, Name, Data, Record>
 
 -- The builders behind every `setup`. Their types come from `Setup`, filled in by the caller's type arguments.
 const function withMemory(factory: Tree.MemoryFactory)
@@ -63,6 +65,9 @@ const builders = table.freeze({
 	)
 		return Machine.restore(tree, context, snapshot, options)
 	end,
+	group = function()
+		return Group.new()
+	end,
 	history = function(options: Types.HistoryOptions<any, any>?)
 		return History.new(options)
 	end,
@@ -81,5 +86,7 @@ return table.freeze({
 	isGoTo = Tree.isGoTo,
 	isMachine = Machine.isMachine,
 	isHistory = History.isHistory,
+	isGroup = Group.isGroup,
+
 	isValidDuration = Tree.isValidDuration,
 })

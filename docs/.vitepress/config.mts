@@ -32,6 +32,7 @@ export default defineConfig({
           { text: 'Machines', link: '/guide/machines' },
           { text: 'Trees', link: '/guide/trees' },
           { text: 'History', link: '/guide/history' },
+          { text: 'Groups', link: '/guide/groups' },
           { text: 'Typing', link: '/guide/typing' }
         ]
       },

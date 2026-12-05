@@ -1,0 +1,294 @@
+const Identifier = require("./Identifier")
+const Machine = require("./Machine")
+const Types = require("./Types")
+
+-- A machine as the group reads it: the fields the machine keeps for an idle `process`.
+type Member = {
+	nextEndsAt: number,
+	isPolling: boolean,
+	hasStopped: boolean,
+	group: any,
+	process: (Member, number) -> boolean,
+}
+
+--- Machines processed together. Each call runs only the machines that poll with `onProcess` and those whose next duration has ended, found in a heap of end times, so a machine that is only waiting costs nothing.
+const Group = {}
+Group.__index = Group
+
+type Fields = {
+	identifier: Identifier.GroupIdentifier,
+	count: number,
+	-- The stamp of each member's latest heap entry. Older entries for it are skipped when they come up.
+	stampOf: { [Member]: number },
+	polling: { [Member]: boolean },
+	-- The heap of end times, as three lists side by side, so an entry makes no table.
+	heapAt: { number },
+	heapMember: { Member },
+	heapStamp: { number },
+	nextStamp: number,
+	-- Lists reused by `process`, so a call makes no tables.
+	due: { Member },
+	dueStamp: { number },
+	pollingList: { Member },
+}
+
+type Self = typeof(setmetatable({}::Fields, Group))
+
+const function swap(self: Self, a: number, b: number)
+	self.heapAt[a], self.heapAt[b] = self.heapAt[b], self.heapAt[a]
+	self.heapMember[a], self.heapMember[b] = self.heapMember[b], self.heapMember[a]
+	self.heapStamp[a], self.heapStamp[b] = self.heapStamp[b], self.heapStamp[a]
+end
+
+const function siftUp(self: Self, index: number)
+	local child = index
+
+	while child > 1 do
+		const parent = child // 2
+
+		if self.heapAt[parent] <= self.heapAt[child] then
+			break
+		end
+
+		swap(self, parent, child)
+		child = parent
+	end
+end
+
+const function siftDown(self: Self, index: number)
+	const size = #self.heapAt
+	local parent = index
+
+	while true do
+		const left = parent * 2
+		const right = left + 1
+		local smallest = parent
+
+		if left <= size and self.heapAt[left] < self.heapAt[smallest] then
+			smallest = left
+		end
+
+		if right <= size and self.heapAt[right] < self.heapAt[smallest] then
+			smallest = right
+		end
+
+		if smallest == parent then
+			break
+		end
+
+		swap(self, parent, smallest)
+		parent = smallest
+	end
+end
+
+const function push(self: Self, at: number, member: Member, stamp: number)
+	table.insert(self.heapAt, at)
+	table.insert(self.heapMember, member)
+	table.insert(self.heapStamp, stamp)
+	siftUp(self, #self.heapAt)
+end
+
+const function popTop(self: Self)
+	const last = #self.heapAt
+
+	swap(self, 1, last)
+	table.remove(self.heapAt)
+	table.remove(self.heapMember)
+	table.remove(self.heapStamp)
+
+	if last > 1 then
+		siftDown(self, 1)
+	end
+end
+
+-- Builds the heap again from the members' latest entries, once old entries make up most of it.
+const function compact(self: Self)
+	const heapAt, heapMember, heapStamp = self.heapAt, self.heapMember, self.heapStamp
+	local kept = 0
+
+	for index = 1, #heapAt do
+		const member = heapMember[index]
+
+		if self.stampOf[member] == heapStamp[index] then
+			kept += 1
+			heapAt[kept], heapMember[kept], heapStamp[kept] = heapAt[index], member, heapStamp[index]
+		end
+	end
+
+	for index = #heapAt, kept + 1, -1 do
+		heapAt[index], heapMember[index], heapStamp[index] = nil, nil, nil
+	end
+
+	for index = kept // 2, 1, -1 do
+		siftDown(self, index)
+	end
+end
+
+--- An empty group.
+function Group.new(): Types.Group<any, any, any, any, any>
+	const self: Self = setmetatable(
+		{
+			identifier = Identifier.group,
+			count = 0,
+			stampOf = {},
+			polling = {},
+			heapAt = {},
+			heapMember = {},
+			heapStamp = {},
+			nextStamp = 0,
+			due = {},
+			dueStamp = {},
+			pollingList = {},
+		} :: Fields,
+		Group
+	)
+
+	-- `Types.Group` is the public face of these methods.
+	return self :: any
+end
+
+--- Whether `value` was made by `group`.
+function Group.isGroup(value: unknown): boolean
+	if type(value) ~= "table" then
+		return false
+	end
+
+	return (value :: any).identifier == Identifier.group
+end
+
+--- Puts `member` where its next `process` is due: in the polling set, in the heap at its next end, or nowhere while it only waits for an event. Called by the machine each time it reads its end again.
+function Group.schedule(self: Self, member: Member)
+	self.nextStamp += 1
+
+	const stamp = self.nextStamp
+
+	self.stampOf[member] = stamp
+
+	if member.isPolling then
+		self.polling[member] = true
+
+		return
+	end
+
+	self.polling[member] = nil
+
+	if member.nextEndsAt < math.huge then
+		push(self, member.nextEndsAt, member, stamp)
+
+		const isMostlyOld = #self.heapAt > self.count * 2 + 32
+
+		if isMostlyOld then
+			compact(self)
+		end
+	end
+end
+
+function Group.add(self: Self, machine: Types.Machine<any, any, any, any, any>)
+	if not Machine.isMachine(machine) then
+		error("SuperState: a group holds machines made with new or restore.", 2)
+	end
+
+	const member: Member = machine :: any
+
+	if member.group == self or member.hasStopped then
+		return
+	end
+
+	if member.group ~= nil then
+		error("SuperState: the machine is in another group already. Remove it from that group first.", 2)
+	end
+
+	member.group = self
+	self.count += 1
+	Group.schedule(self, member)
+end
+
+function Group.remove(self: Self, machine: Types.Machine<any, any, any, any, any>)
+	const member: Member = machine :: any
+
+	if member.group ~= self then
+		return
+	end
+
+	member.group = nil
+	self.count -= 1
+	self.stampOf[member] = nil
+	self.polling[member] = nil
+end
+
+function Group.has(self: Self, machine: Types.Machine<any, any, any, any, any>): boolean
+	const member: Member = machine :: any
+
+	return member.group == self
+end
+
+function Group.getSize(self: Self): number
+	return self.count
+end
+
+function Group.getMachines(self: Self): { Types.Machine<any, any, any, any, any> }
+	const machines: { Types.Machine<any, any, any, any, any> } = table.create(self.count) :: any
+
+	for member in self.stampOf do
+		table.insert(machines, member :: any)
+	end
+
+	return machines
+end
+
+function Group.process(self: Self, now: number): number
+	const pollingList, due, dueStamp = self.pollingList, self.due, self.dueStamp
+	local moved = 0
+
+	-- The members are listed before any runs, because a machine's functions may send to other members and change the sets.
+	for member in self.polling do
+		table.insert(pollingList, member)
+	end
+
+	while #self.heapAt > 0 and self.heapAt[1] <= now do
+		const member, stamp = self.heapMember[1], self.heapStamp[1]
+		const isLatest = self.stampOf[member] == stamp
+
+		popTop(self)
+
+		if isLatest then
+			table.insert(due, member)
+			table.insert(dueStamp, stamp)
+		end
+	end
+
+	for _, member in pollingList do
+		if member.group ~= self then
+			continue
+		end
+
+		if member:process(now) then
+			moved += 1
+		end
+	end
+
+	for index, member in due do
+		if member.group ~= self then
+			continue
+		end
+
+		if member:process(now) then
+			moved += 1
+		end
+
+		-- A machine that did not read its end again, such as one already busy, would have no entry left, so it is put back.
+		const isUnscheduled = member.group == self and self.stampOf[member] == dueStamp[index]
+
+		if isUnscheduled then
+			Group.schedule(self, member)
+		end
+	end
+
+	table.clear(pollingList)
+	table.clear(due)
+	table.clear(dueStamp)
+
+	return moved
+end
+
+return table.freeze(Group)

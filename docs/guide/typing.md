@@ -140,5 +140,8 @@ These are listed on the page of the API that uses them:
 - [`TreeDefinition`](/guide/setup#tree) and [`Tree`](/guide/trees)
 - [`Machine`](/guide/machines), [`MachineOptions`](/guide/machines#machineoptions) and [`Hooks`](/guide/machines#hooks)
 - [`Snapshot` and `SnapshotRun`](/guide/machines#snapshot)
+- [`TraceEntry`](/guide/machines#traceentry)
+- [`Group`](/guide/groups)
+
 
 - [`History`](/guide/history), [`HistoryEntry`](/guide/history#historyentry) and [`HistoryOptions`](/guide/history#history)

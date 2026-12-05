@@ -35,6 +35,8 @@ export type BuiltTree = {
 	pathOf: { [string]: { string } },
 	-- Whether any state has a `cooldown`, so a move in a tree without one skips the check.
 	hasCooldowns: boolean,
+	-- Whether any state remembers its child, so leaving a state in a tree without one skips the check.
+	hasRemember: boolean,
 }
 
 type State = BuiltState
@@ -278,6 +280,7 @@ function api.tree(definition: TreeDefinition): BuiltTree
 	end
 
 	local hasCooldowns = false
+	local hasRemember = false
 
 	for name, state in stateOf do
 		const children = state.states
@@ -288,6 +291,10 @@ function api.tree(definition: TreeDefinition): BuiltTree
 
 		if state.remember and not children then
 			error(`SuperState.tree: the state '{name}' remembers its child but holds no states.`, 3)
+		end
+
+		if state.remember then
+			hasRemember = true
 		end
 		const hasValidInitial = children ~= nil and state.initial ~= nil and children[state.initial] ~= nil
 
@@ -319,6 +326,7 @@ function api.tree(definition: TreeDefinition): BuiltTree
 			stateOf = table.freeze(stateOf),
 			pathOf = table.freeze(pathOf),
 			hasCooldowns = hasCooldowns,
+			hasRemember = hasRemember,
 		},
 		TreeMethods
 	)

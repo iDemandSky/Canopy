@@ -58,6 +58,8 @@ type Fields = {
 	traceLimit: number?,
 	-- The last `traceLimit` events and time-ups, oldest first.
 	trace: { TraceEntry }?,
+	-- The group that processes this machine, told each time `nextEndsAt` or `isPolling` is read again.
+	group: any?,
 }
 
 type TraceEntry = Types.TraceEntry<any, string, any>
@@ -149,13 +151,15 @@ const function exitLast(self: Self, at: number)
 		cooldownEndOf[name] = at + state.cooldown
 	end
 
-	const parentName = self.path[#self.path]
+	if self.tree.hasRemember then
+		const parentName = self.path[#self.path]
 
-	if parentName and self.tree.stateOf[parentName].remember then
-		const rememberedOf = self.rememberedOf or {}
+		if parentName and self.tree.stateOf[parentName].remember then
+			const rememberedOf = self.rememberedOf or {}
 
-		self.rememberedOf = rememberedOf
-		rememberedOf[parentName] = name
+			self.rememberedOf = rememberedOf
+			rememberedOf[parentName] = name
+		end
 	end
 
 	if state.onEnd then
@@ -224,12 +228,8 @@ const function isCoolingDown(self: Self, name: string, at: number): boolean
 	return endsAt ~= nil and at < endsAt
 end
 
--- Whether a move to `target` would enter a state that is cooling down.
+-- Whether a move to `target` would enter a state that is cooling down. Only called for a tree with cooldowns.
 const function isRefused(self: Self, target: string, targetPath: { string }, shared: number, at: number): boolean
-	if not self.tree.hasCooldowns then
-		return false
-	end
-
 	for index = shared + 1, #targetPath do
 		if isCoolingDown(self, targetPath[index], at) then
 			return true
@@ -261,13 +261,14 @@ const function transition(self: Self, target: string, data: any, at: number): (b
 
 	const shared = countShared(self, targetPath)
 
-	if isRefused(self, target, targetPath, shared, at) then
+	if self.tree.hasCooldowns and isRefused(self, target, targetPath, shared, at) then
 		return false, true
 	end
 
 	self.isStale = true
 
-	const onChanged = self.hooks.onChanged
+	-- Annotated, because one solver loses the hook's type through the recursive state functions.
+	const onChanged: ((any, { string }, { string }, number) -> ())? = self.hooks.onChanged
 	const previousPath = if onChanged then table.clone(self.path) else nil
 
 	while #self.path > shared do
@@ -286,6 +287,7 @@ const function transition(self: Self, target: string, data: any, at: number): (b
 	end
 
 	if onChanged then
+
 		onChanged(self.context, table.clone(self.path), previousPath :: { string }, at)
 	end
 
@@ -385,8 +387,11 @@ end
 
 const function sendEvent(self: Self, event: any, data: any, at: number): boolean
 	const hasMoved, handledBy = dispatch(self, pickEvent, event, data, at, #self.path)
+	const isKept = self.traceLimit ~= nil
+	const isHooked = self.hooks.onEvent ~= nil
 
-	if isTracing(self) then
+	if isKept or isHooked then
+
 		note(
 			self,
 			{
@@ -483,34 +488,34 @@ const function step(self: Self, now: number): boolean
 	return false
 end
 
--- Reads again what an idle `process` checks. Called once user code has run, because `onStart` and handlers may change `endsAt`.
+-- Reads again what an idle `process` checks, and tells the machine's group. Called once user code has run, because `onStart` and handlers may change `endsAt`. A paused machine waits for nothing.
 const function refresh(self: Self)
 	local nextEndsAt = math.huge
 	local isPolling = false
 
-	if self.pausedAt then
-		self.nextEndsAt = nextEndsAt
-		self.isPolling = isPolling
-		self.isStale = false
+	if not self.pausedAt then
+		for _, run in self.runs do
+			const isWaiting = not run.isTimeUp and run.endsAt < nextEndsAt
 
-		return
-	end
+			if isWaiting then
+				nextEndsAt = run.endsAt
+			end
 
-	for _, run in self.runs do
-		const isWaiting = not run.isTimeUp and run.endsAt < nextEndsAt
-
-		if isWaiting then
-			nextEndsAt = run.endsAt
-		end
-
-		if self.tree.stateOf[run.name].onProcess then
-			isPolling = true
+			if self.tree.stateOf[run.name].onProcess then
+				isPolling = true
+			end
 		end
 	end
 
 	self.nextEndsAt = nextEndsAt
 	self.isPolling = isPolling
 	self.isStale = false
+
+	const group = self.group
+
+	if group then
+		group:schedule(self)
+	end
 end
 
 -- Runs the calls that waited, then reads again what an idle `process` checks if it may have changed.
@@ -769,7 +774,7 @@ end
 const function isTargetRefused(self: Self, target: string, at: number): boolean
 	const targetPath = self.tree.pathOf[target]
 
-	if not targetPath then
+	if not targetPath or not self.tree.hasCooldowns then
 		return false
 	end
 
@@ -887,6 +892,12 @@ function Machine.stop(self: Self)
 
 	self.hasStopped = true
 	self.isBusy = true
+
+	const group = self.group
+
+	if group then
+		group:remove(self)
+	end
 
 	if self.queue then
 		table.clear(self.queue)

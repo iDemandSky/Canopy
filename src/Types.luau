@@ -236,6 +236,20 @@ export type Machine<Context, Event, Name, Data, Record = nil> = {
 	getSnapshot: (self: Machine<Context, Event, Name, Data, Record>) -> Snapshot<Name, Data>,
 }
 
+--- Machines processed together, made with `group`. A machine that only waits on a duration costs nothing until it ends.
+export type Group<Context, Event, Name, Data, Record = nil> = {
+	identifier: Identifier.GroupIdentifier,
+	--- Adds a machine. A machine is in one group at most; a stopped machine is not added.
+	add: (self: Group<Context, Event, Name, Data, Record>, machine: Machine<Context, Event, Name, Data, Record>) -> (),
+	remove: (self: Group<Context, Event, Name, Data, Record>, machine: Machine<Context, Event, Name, Data, Record>) -> (),
+	has: (self: Group<Context, Event, Name, Data, Record>, machine: Machine<Context, Event, Name, Data, Record>) -> boolean,
+	--- Processes the machines that poll with `onProcess` and those whose next duration has ended. Returns how many moved.
+	process: (self: Group<Context, Event, Name, Data, Record>, now: number) -> number,
+	getSize: (self: Group<Context, Event, Name, Data, Record>) -> number,
+	--- The machines in the group, in no order.
+	getMachines: (self: Group<Context, Event, Name, Data, Record>) -> { Machine<Context, Event, Name, Data, Record> },
+}
+
 --- A state builder whose memory type is set, made by `withMemory`.
 export type MemoryBuilder<Context, Event, Name, Data, Memory, Record = nil> = {
 	state: (self: MemoryBuilder<Context, Event, Name, Data, Memory, Record>, definition: StateDefinition<Context, Event, Name, Data, Memory, Record>) -> State<Context, Event, Name, Data, Record>,
@@ -270,7 +284,10 @@ export type Setup<Context, Event, Name, Data, Record = nil> = {
 		snapshot: Snapshot<Name, Data>,
 		options: MachineOptions<Context, Event, Name, Data, Record>?
 	) -> Machine<Context, Event, Name, Data, Record>,
+	--- An empty group, which processes many machines in one call.
+	group: () -> Group<Context, Event, Name, Data, Record>,
 	--- A history to give to `new`, keeping the last `limit` entries (16 by default).
+
 	history: (options: HistoryOptions<Name, Record>?) -> History<Name, Record>,
 }
 
