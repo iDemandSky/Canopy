@@ -7,6 +7,9 @@ type Run = Types.Run<string, any, any>
 type GoTo = Types.GoTo<string, any>
 type State = Tree.BuiltState
 
+-- The next cue of a run's timeline: its place in the state's `cues`, and when it runs.
+type NextCue = { index: number, at: number }
+
 const DEFAULT_MAX_MOVES = 16
 
 -- The hooks of a machine made without any, shared so each machine does not make its own empty table.
@@ -60,6 +63,8 @@ type Fields = {
 	trace: { TraceEntry }?,
 	-- The group that processes this machine, told each time `nextEndsAt` or `isPolling` is read again.
 	group: any?,
+	-- The next cue of each run whose state has a timeline with cues left. Made by the first state entered with one.
+	cueOf: { [Run]: NextCue }?,
 }
 
 type TraceEntry = Types.TraceEntry<any, string, any>
@@ -167,6 +172,18 @@ const function enter(self: Self, name: string, data: any, at: number)
 	table.insert(self.path, name)
 	table.insert(self.runs, run)
 
+	const cues = state.cues
+
+	if cues then
+		const cueOf = self.cueOf or {}
+
+		self.cueOf = cueOf
+		cueOf[run] = {
+			index = 1,
+			at = at + cues[1].at / (self.timeScale or 1),
+		}
+	end
+
 	if state.record and self.history then
 		const entry: Types.HistoryEntry<any, any> = {
 			name = name,
@@ -200,6 +217,10 @@ const function exitLast(self: Self, at: number)
 	if entryOf and entry then
 		entry.leftAt = at
 		entryOf[run] = nil
+	end
+
+	if state.cues and self.cueOf then
+		self.cueOf[run] = nil
 	end
 
 	if state.cooldown then
@@ -504,7 +525,61 @@ const function flush(self: Self)
 end
 
 -- One step of `process`: the first time up, then the first `onProcess` that returns a `goTo`, outermost first.
+-- Runs the cues due by `limit`, each state's in order of time, outermost state first. A `send` or `goTo` from a cue waits until `step` returns, as from any state function, so every cue due runs first.
+const function runCues(self: Self, limit: number)
+	const cueOf = self.cueOf
+
+	if not cueOf or next(cueOf) == nil then
+		return
+	end
+
+	for _, run in self.runs do
+		const nextCue = cueOf[run]
+
+		if not nextCue then
+			continue
+		end
+
+		const cues = self.tree.stateOf[run.name].cues :: { Tree.Cue }
+
+		while nextCue.at <= limit and cueOf[run] == nextCue do
+			const cue = cues[nextCue.index]
+			const following = cues[nextCue.index + 1]
+
+			self.isStale = true
+
+			if following then
+				nextCue.index += 1
+				nextCue.at += (following.at - cue.at) / (self.timeScale or 1)
+			else
+				cueOf[run] = nil
+			end
+
+			cue.run(self.context, run)
+		end
+	end
+end
+
+-- The earliest `endsAt` of the runs whose time is not up, `math.huge` for none.
+const function firstEnd(self: Self): number
+	local first = math.huge
+
+	for _, run in self.runs do
+		const isWaiting = not run.isTimeUp and run.endsAt < first
+
+		if isWaiting then
+			first = run.endsAt
+		end
+	end
+
+	return first
+end
+
 const function step(self: Self, now: number): boolean
+	if self.cueOf then
+		runCues(self, math.min(now, firstEnd(self)))
+	end
+
 	for index, run in self.runs do
 		const hasEnded = not run.isTimeUp and now >= run.endsAt
 
@@ -532,6 +607,10 @@ const function step(self: Self, now: number): boolean
 				return true
 			end
 		end
+	end
+
+	if self.cueOf then
+		runCues(self, now)
 	end
 
 	for _, run in self.runs do
@@ -580,6 +659,16 @@ const function refresh(self: Self)
 
 			if self.tree.stateOf[run.name].onProcess then
 				isPolling = true
+			end
+		end
+
+		const cueOf = self.cueOf
+
+		if cueOf then
+			for _, nextCue in cueOf do
+				if nextCue.at < nextEndsAt then
+					nextEndsAt = nextCue.at
+				end
 			end
 		end
 	end
@@ -911,6 +1000,12 @@ function Machine.resume(self: Self, at: number?)
 		if isWaiting and isAhead then
 			run.endsAt += time - point
 		end
+
+		const nextCue = self.cueOf and self.cueOf[run]
+
+		if nextCue and nextCue.at > point then
+			nextCue.at += time - point
+		end
 	end
 
 	self.pausedAt = nil
@@ -937,6 +1032,12 @@ function Machine.setTimeScale(self: Self, scale: number, at: number?)
 
 		if isWaiting and isAhead then
 			run.endsAt = point + (run.endsAt - point) * previous / scale
+		end
+
+		const nextCue = self.cueOf and self.cueOf[run]
+
+		if nextCue and nextCue.at > point then
+			nextCue.at = point + (nextCue.at - point) * previous / scale
 		end
 	end
 
@@ -1052,12 +1153,16 @@ function Machine.getSnapshot(self: Self): Types.Snapshot<any, any>
 	const runs: { Types.SnapshotRun<any, any> } = table.create(#self.runs) :: any
 
 	for index, run in self.runs do
+		const nextCue = self.cueOf and self.cueOf[run]
+
 		runs[index] = {
 			name = run.name,
 			data = run.data,
 			startedAt = run.startedAt,
 			endsAt = if run.endsAt < math.huge then run.endsAt else nil,
 			isTimeUp = run.isTimeUp,
+			cue = if nextCue then nextCue.index else nil,
+			cueAt = if nextCue then nextCue.at else nil,
 		}
 	end
 
@@ -1115,6 +1220,16 @@ const function checkSnapshot(tree: Tree.BuiltTree, snapshot: any)
 		if not isAtDepth or not isUnderParent then
 			refuseSnapshot(`'{run.name}' is not where the snapshot puts it in the tree.`)
 		end
+
+		if run.cue ~= nil then
+			const cues = tree.stateOf[run.name].cues
+			const isIndex = type(run.cue) == "number" and cues ~= nil and cues[run.cue] ~= nil
+			const isTime = type(run.cueAt) == "number"
+
+			if not isIndex or not isTime then
+				refuseSnapshot(`the run of '{run.name}' has a cue its state's timeline does not have.`)
+			end
+		end
 	end
 
 	const leaf = runs[#runs].name
@@ -1170,6 +1285,16 @@ function Machine.restore(
 
 		table.insert(self.path, saved.name)
 		table.insert(self.runs, run)
+
+		if saved.cue then
+			const cueOf = self.cueOf or {}
+
+			self.cueOf = cueOf
+			cueOf[run] = {
+				index = saved.cue,
+				at = saved.cueAt,
+			}
+		end
 	end
 
 	refresh(self)

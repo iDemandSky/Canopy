@@ -115,7 +115,7 @@ Returns the checked [`State`](/guide/typing#state).
 | <Badge type="danger" text="Error" /> | `initial` is not a string | `SuperState.state: 'initial' must be a state's name.` |
 | <Badge type="danger" text="Error" /> | `duration` is negative, or a `{ min, max }` with `min > max` | `SuperState.state: 'duration' must be seconds (0 or more) or { min, max }.` |
 | <Badge type="danger" text="Error" /> | `onTimeUp` is not a name or a function | `SuperState.state: 'onTimeUp' must be a state's name or a function.` |
-| <Badge type="danger" text="Error" /> | `definition` sets `identifier` or `memory` | `SuperState.state: 'identifier' and 'memory' are set by SuperState. Use withMemory for a state's memory.` |
+| <Badge type="danger" text="Error" /> | `definition` sets `identifier`, `memory` or `cues` | `SuperState.state: 'identifier', 'memory' and 'cues' are set by SuperState. Use withMemory for a state's memory.` |
 | <Badge type="danger" text="Error" /> | An entry of `on` is not a name mapped to a name or a function | `SuperState.state: 'on' maps an event's name to a state's name or a function.` |
 | <Badge type="danger" text="Error" /> | A child in `states` was not made with `state` | `SuperState.state: 'states' maps names to states made with state.` |
 
@@ -280,6 +280,7 @@ The snapshot is checked against the tree first. See [Snapshots](/guide/machines#
 | <Badge type="danger" text="Error" /> | `snapshot` is not a table with `runs` | `SuperState.restore: the snapshot must be made by getSnapshot.` |
 | <Badge type="danger" text="Error" /> | `snapshot.runs` is empty | `SuperState.restore: the snapshot has no states, which a stopped machine gives.` |
 | <Badge type="danger" text="Error" /> | A run's state is not at that depth, or not under the run before it | `SuperState.restore: '<name>' is not where the snapshot puts it in the tree.` |
+| <Badge type="danger" text="Error" /> | A run's `cue` is not a cue of its state's timeline, or its `cueAt` is not a number | `SuperState.restore: the run of '<name>' has a cue its state's timeline does not have.` |
 | <Badge type="danger" text="Error" /> | The last run's state has children | `SuperState.restore: the snapshot ends at '<name>', which holds other states.` |
 | <Badge type="danger" text="Error" /> | A cooldown or remembered child names a state the tree does not hold there | `SuperState.restore: the snapshot has a cooldown for '<name>', which is not in the tree.` |
 

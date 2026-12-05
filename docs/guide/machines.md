@@ -414,12 +414,14 @@ type SnapshotRun<Name, Data> = {
 	startedAt: number,
 	endsAt: number?,
 	isTimeUp: boolean,
+	cue: number?,
+	cueAt: number?,
 }
 ```
 
 | Field | Description |
 | --- | --- |
-| `runs` | The runs of the states the machine is in, outermost first. A run's `endsAt` is `nil` for a state with no duration, because `math.huge` cannot be saved as JSON. |
+| `runs` | The runs of the states the machine is in, outermost first. A run's `endsAt` is `nil` for a state with no duration, because `math.huge` cannot be saved as JSON. A run's `cue` and `cueAt` are the next cue of its [timeline](/guide/states#timelines) and when it runs, `nil` once every cue has run. |
 | `time` | The last process time. |
 | `pausedAt` | When the machine was [paused](#pause), `nil` while running. |
 | `timeScale` | The [time scale](#settimescale), `nil` for 1. |

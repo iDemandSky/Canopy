@@ -1063,4 +1063,137 @@ describe(
 	end
 )
 
+describe(
+	"timeline",
+	function()
+		const function makeMachine(log: { string }, options: any?)
+			const tree = S.tree({
+				initial = "attack",
+				states = {
+					attack = S.state({
+						duration = 1,
+						onTimeUp = "idle",
+						timeline = {
+							[0] = function()
+								table.insert(log, "start")
+							end,
+							[0.5] = function()
+								table.insert(log, "hit")
+							end,
+							[1] = function()
+								table.insert(log, "end")
+							end,
+							[2] = function()
+								table.insert(log, "never")
+							end,
+						},
+						onEnd = function()
+							table.insert(log, "left")
+						end,
+					}),
+					idle = S.state({}),
+				},
+			})
+
+			return S.new(tree, {}, options)
+		end
+
+		it(
+			"runs each cue once, in order, before the time-up at the same moment",
+			function()
+				const log = {}
+				const machine = makeMachine(log)
+
+				expect(log).toEqual({})
+				machine:process(0)
+				expect(log).toEqual({ "start" })
+				machine:process(0.4)
+				expect(log).toEqual({ "start" })
+				machine:process(0.6)
+				machine:process(0.7)
+				expect(log).toEqual({ "start", "hit" })
+				machine:process(5)
+				expect(log).toEqual({ "start", "hit", "end", "left" })
+				expect(machine:getLeaf()).toBe("idle")
+			end
+		)
+
+		it(
+			"runs every cue due in one process",
+			function()
+				const log = {}
+				const machine = makeMachine(log)
+
+				machine:process(0.9)
+				expect(log).toEqual({ "start", "hit" })
+			end
+		)
+
+		it(
+			"follows pauses and the time scale",
+			function()
+				const log = {}
+				const machine = makeMachine(log)
+
+				machine:process(0)
+				machine:pause(0.2)
+				machine:process(5)
+				expect(log).toEqual({ "start" })
+				machine:resume(10)
+				machine:process(10.2)
+				expect(log).toEqual({ "start" })
+				machine:process(10.3)
+				expect(log).toEqual({ "start", "hit" })
+
+				const slow = {}
+				const slowMachine = makeMachine(
+					slow,
+					{
+						timeScale = 0.5,
+					}
+				)
+
+				slowMachine:process(0.9)
+				expect(slow).toEqual({ "start" })
+				slowMachine:process(1)
+				expect(slow).toEqual({ "start", "hit" })
+			end
+		)
+
+		it(
+			"keeps its place in a snapshot",
+			function()
+				const log = {}
+				const machine = makeMachine(log)
+
+				machine:process(0.6)
+
+				const snapshot = machine:getSnapshot()
+
+				expect(snapshot.runs[1].cue).toBe(3)
+				expect(snapshot.runs[1].cueAt).toBe(1)
+
+				const restoredLog = {}
+				const restored = S.restore(makeMachine(restoredLog):getTree(), {}, snapshot)
+
+				expect(restored:process(0.7)).toBe(false)
+				expect(restoredLog).toEqual({})
+			end
+		)
+
+		it(
+			"errors on a timeline that does not map seconds to functions",
+			function()
+				expect(function()
+					S.state({
+						timeline = {
+							[-1] = function() end,
+						},
+					})
+				end).toThrow("'timeline' maps seconds (0 or more) to functions")
+			end
+		)
+	end
+)
+
 return nil

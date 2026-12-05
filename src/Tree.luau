@@ -31,8 +31,14 @@ export type BuiltState = {
 	cooldown: number?,
 	canEnter: ((any, any) -> boolean)?,
 	tags: { string }?,
+	timeline: { [number]: (any, any) -> () }?,
+	-- The `timeline` as a list sorted by time, `nil` without one.
+	cues: { Cue }?,
 	memory: MemoryFactory?,
 }
+
+-- One function of a state's timeline: `run` is called `at` seconds after the state is entered.
+export type Cue = { at: number, run: (any, any) -> () }
 
 -- A built tree as SuperState reads it. `stateOf` maps each name to its state, `pathOf` to its names from the outermost down.
 export type BuiltTree = {
@@ -67,6 +73,7 @@ const FIELDS: { [string]: string } = table.freeze({
 	record = "function",
 	remember = "boolean",
 	canEnter = "function",
+	timeline = "table",
 	tags = "table",
 }) :: any
 
@@ -190,12 +197,37 @@ function api.state(definition: StateDefinition, memory: MemoryFactory?, checks: 
 		error("SuperState.state: 'onTimeUp' must be a state's name or a function.", 3)
 	end
 
-	if unchecked.identifier ~= nil or unchecked.memory ~= nil then
+	if unchecked.identifier ~= nil or unchecked.memory ~= nil or unchecked.cues ~= nil then
 		error(
-			"SuperState.state: 'identifier' and 'memory' are set by SuperState. Use withMemory for a state's memory.",
+			"SuperState.state: 'identifier', 'memory' and 'cues' are set by SuperState. Use withMemory for a state's memory.",
 			3
 		)
 	end
+
+	const cues: { Cue } = {}
+
+	for at, run in unchecked.timeline or {} do
+		const isTime = type(at) == "number" and at >= 0 and at < math.huge
+
+		if not isTime or type(run) ~= "function" then
+			error("SuperState.state: 'timeline' maps seconds (0 or more) to functions.", 3)
+		end
+
+		table.insert(
+			cues,
+			table.freeze({
+				at = at,
+				run = run,
+			})
+		)
+	end
+
+	table.sort(
+		cues,
+		function(a: Cue, b: Cue)
+			return a.at < b.at
+		end
+	)
 
 	const events = if checks then checks.events else nil
 	const tags = if checks then checks.tags else nil
@@ -232,6 +264,7 @@ function api.state(definition: StateDefinition, memory: MemoryFactory?, checks: 
 
 	state.identifier = Identifier.state
 	state.memory = memory
+	state.cues = if #cues > 0 then table.freeze(cues) else nil
 
 	return table.freeze(state)
 end

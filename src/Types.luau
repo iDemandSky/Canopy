@@ -65,6 +65,8 @@ export type StateDefinition<Context, Event, Name, Data, Memory, Record> = {
 	cooldown: number?,
 	--- Whether the state may be entered, given what the move carries. A refused move passes the event to the outer states, as a cooldown does.
 	canEnter: ((context: Context, data: Data?) -> boolean)?,
+	--- Functions run at set seconds into the state, such as `[0.2] = spawnHitbox`. Each runs once per entry, in order of time, if the machine is still in the state; one at the end of `duration` runs before `onTimeUp`. Only for side effects: to move, send an event or call `goTo`.
+	timeline: { [number]: (context: Context, run: Run<Name, Data, Memory>) -> () }?,
 	--- Names this state, and every state inside it, answers `true` to in `hasTag`, such as `"canMove"`.
 	tags: { string }?,
 }
@@ -134,6 +136,9 @@ export type SnapshotRun<Name, Data> = {
 	startedAt: number,
 	endsAt: number?,
 	isTimeUp: boolean,
+	--- Which cue of the state's timeline runs next, counting from 1, and when. `nil` once every cue has run, or for a state without a timeline.
+	cue: number?,
+	cueAt: number?,
 }
 
 --- Where a machine stands, as plain data to send to clients or save, made by `getSnapshot` and read by `restore`. State memory is left out and made again on restore.

@@ -41,6 +41,7 @@ type StateDefinition<Context, Event, Name, Data, Memory, Record> = {
 	remember: boolean?,
 	cooldown: number?,
 	canEnter: ((context: Context, data: Data?) -> boolean)?,
+	timeline: { [number]: (context: Context, run: Run<Name, Data, Memory>) -> () }?,
 	tags: { string }?,
 }
 ```
@@ -59,6 +60,7 @@ type StateDefinition<Context, Event, Name, Data, Memory, Record> = {
 | `remember` | `boolean?` | `false` | Enters the child it was last in, rather than `initial`. See [Remembering a child](#remembering-a-child). |
 | `cooldown` | `number?` | `nil` | Seconds after leaving before it can be entered again. See [Cooldowns](#cooldowns). |
 | `canEnter` | `(context, data) -> boolean` | `nil` | Whether the state may be entered. See [Entry conditions](#entry-conditions). |
+| `timeline` | `{ [number]: (context, run) -> () }?` | `nil` | Functions run at set seconds into the state. See [Timelines](#timelines). |
 | `tags` | `{ string }?` | `nil` | Names the state, and every state inside it, has. See [Tags](#tags). |
 
 The functions get:
@@ -149,6 +151,47 @@ const stunned = S.state({
 ```
 
 :::
+
+## Timelines
+
+A state's `timeline` runs functions at set seconds after the state is entered, such as the frames of an attack: a sound
+at the start, a hitbox at 0.2 seconds, a trail at 0.35. Each function runs once per entry, from
+[`process`](/guide/machines#process), and only while the machine is still in the state.
+
+::: code-group
+
+```luau [ReplicatedStorage/CharacterStates.luau]
+const slash = S.state({
+	duration = 0.6,
+	onTimeUp = "free",
+	timeline = {
+		[0] = function(context)
+			context.sounds.Slash:Play()
+		end,
+		[0.2] = function(context, run)
+			context.spawnHitbox(run.data)
+		end,
+		[0.35] = function(context)
+			context.trail.Enabled = false
+		end,
+	},
+})
+```
+
+:::
+
+- A `process` runs every function whose time has come since the last one, in order of time, so a slow frame does not
+  skip any. A function at `0` runs on the first `process` after the state is entered.
+- A function at the same time as the end of `duration` runs before `onTimeUp`. One after it runs only if the time-up does
+  not move the machine.
+- The times follow [pausing and the time scale](/guide/machines#pausing-and-slowing), as `duration` does, and are kept in
+  a [snapshot](/guide/machines#snapshots).
+- A timeline's functions are for side effects. To move, send an event or call `goTo` from one: the move happens once the
+  functions due have run.
+
+| | Cause | Message |
+| --- | --- | --- |
+| <Badge type="danger" text="Error" /> | A key of `timeline` is not a number of 0 or more, or a value is not a function | `SuperState.state: 'timeline' maps seconds (0 or more) to functions.` |
 
 ## Remembering a child
 
