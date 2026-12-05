@@ -5,11 +5,15 @@ description: Install SuperState and build your first machine.
 
 # Getting started
 
+SuperState is a hierarchical state machine. You build a tree of states once, then make one machine per owner from it.
+
 ::: warning In development
-SuperState is in early development and is not published yet. Its API may change.
+SuperState is in early development and has not been published yet. Its API may still change.
 :::
 
 ## Install
+
+SuperState is one package, on Ember, pesde, and Wally.
 
 ::: code-group
 
@@ -21,27 +25,50 @@ embr add idemandsky/superstate
 pesde add idemandsky/superstate
 ```
 
-```toml [Wally]
+```toml [wally.toml]
 [dependencies]
 SuperState = "idemandsky/superstate@0.1.0"
 ```
 
 :::
 
-## Your first machine
+## Require the library
 
-Name the machine's types once with `setup`. Every state, tree and machine built with `S` is then checked against them.
-See [Typing](/guide/typing).
+::: code-group
 
-```luau
-const SuperState = require("@packages/SuperState")
+```luau [ReplicatedStorage/CharacterStates.luau]
+const SuperState = require("@SuperState")
+```
 
-type Context = { health: number }
-type Event = "knockedBack" | "landed"
-type Name = "free" | "knockedBack" | "flying" | "groundImpact"
+:::
+
+## Name your types
+
+Call [`setup`](/guide/setup#setup) once per kind of machine, and annotate it with three types: the context every state
+can read, the events the machine can be sent, and the names of its states. Everything built with `S` is then checked
+against them.
+
+::: code-group
+
+```luau [ReplicatedStorage/CharacterStates.luau]
+const SuperState = require("@SuperState")
+
+export type Context = { health: number }
+export type Event = "knockedBack" | "landed"
+export type Name = "free" | "knockedBack" | "flying" | "groundImpact"
 
 const S: SuperState.Setup<Context, Event, Name> = SuperState.setup()
+```
 
+:::
+
+## Build a tree
+
+A tree lists the outermost states and the one to start in. A state with children names its own `initial` child.
+
+::: code-group
+
+```luau [ReplicatedStorage/CharacterStates.luau]
 const tree = S.tree({
 	initial = "free",
 	states = {
@@ -52,6 +79,9 @@ const tree = S.tree({
 		}),
 		knockedBack = S.state({
 			initial = "flying",
+			on = {
+				knockedBack = "knockedBack",
+			},
 			states = {
 				flying = S.state({
 					on = {
@@ -67,7 +97,33 @@ const tree = S.tree({
 	},
 })
 
-const machine = S.new(tree, {
+return {
+	S = S,
+	tree = tree,
+}
+```
+
+:::
+
+`knockedBack` handles being knocked back again for both of its children, so neither `flying` nor `groundImpact` needs
+its own handler.
+
+## Make a machine
+
+Make one machine per owner with [`S.new`](/guide/setup#new), and call [`process`](/guide/machines#process) with the
+current time, for example each frame. A machine reads no clock itself.
+
+::: code-group
+
+```luau [ServerScriptService/Characters.server.luau]
+const ReplicatedStorage = game:GetService("ReplicatedStorage")
+const RunService = game:GetService("RunService")
+
+const CharacterStates = require(ReplicatedStorage.CharacterStates)
+
+const S = CharacterStates.S
+
+const machine = S.new(CharacterStates.tree, {
 	health = 100,
 }, {
 	at = os.clock(),
@@ -75,40 +131,18 @@ const machine = S.new(tree, {
 
 machine:send("knockedBack") -- free > knockedBack > flying
 machine:send("landed") -- knockedBack > groundImpact
-machine:process(os.clock()) -- back to free once 0.8 seconds have passed
+
+RunService.Heartbeat:Connect(function()
+	machine:process(os.clock()) -- back to free once 0.8 seconds have passed
+end)
 ```
 
-Build the tree once and share it. Make one machine per owner, and call `process` with the current time, for example each
-frame. The machine reads no clock itself.
+:::
 
-## How a machine moves
+## Next steps
 
-- **Events** go to the innermost state first, then outwards. The first state with a handler for the event decides. A
-  handler is a state's name, or a function that returns `S.goTo(name, data)` to move or `nil` to pass the event on.
-- **`process(now)`** runs `onTimeUp` for every state whose `duration` has passed, then each `onProcess` from the
-  outermost state in. The first `goTo` returned moves the machine, and it repeats until nothing moves.
-- **A move** leaves the states the current and target paths don't share, innermost first (`onEnd`), then enters down
-  to the target and its `initial` children (`onStart`).
-- **`goTo` and `send` called during a move** are queued and run after it.
-
-## A state's own memory
-
-`withMemory` gives a state data of its own, made fresh on each entry and dropped when it leaves. Its type is inferred
-from what the factory returns.
-
-```luau
-const attacking = S.withMemory(function(context, data)
-	return {
-		hits = 0,
-		target = data,
-	}
-end):state({
-	onProcess = function(context, run, now)
-		run.memory.hits += 1 -- typed as number
-
-		return nil
-	end,
-})
-```
-
-Data shared by every state, or that must outlive a stay, belongs in the context instead.
+- [Setup](/guide/setup) covers `setup` and every builder it returns.
+- [States](/guide/states) covers handlers, timed states, memory, and the order functions run in.
+- [Machines](/guide/machines) covers sending events, processing, and hooks.
+- [Trees](/guide/trees) covers questions about a tree and checking objects.
+- [Typing](/guide/typing) covers what the analyzer checks.

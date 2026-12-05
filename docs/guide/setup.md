@@ -1,0 +1,188 @@
+---
+title: Setup
+description: Name a machine's types once with setup, then build its states, tree, goTos and machines.
+outline: [2, 3]
+---
+
+# Setup
+
+`setup` returns the builders for one kind of machine. Annotate the result with
+[`Setup`](#setup-type) and its three types, and every state, tree, goTo and machine built from it is checked against
+them.
+
+The examples on this page start like this:
+
+::: code-group
+
+```luau [ReplicatedStorage/EnemyStates.luau]
+const SuperState = require("@SuperState")
+
+type Context = { model: Model, target: Model? }
+type Event = "spotted" | "lost" | "hit"
+type Name = "idle" | "fighting" | "chasing" | "attacking" | "stunned"
+
+const S: SuperState.Setup<Context, Event, Name> = SuperState.setup()
+```
+
+:::
+
+## setup <Badge type="tip" text="Added in 0.1.0" />
+
+```luau
+SuperState.setup(): Setup<any, any, any>
+```
+
+Returns the builders below. Without an annotation they are typed with `any`, so nothing is checked. Annotate the local
+with `SuperState.Setup<Context, Event, Name>` to type them.
+
+### Setup type <Badge type="tip" text="Added in 0.1.0" />
+
+```luau
+type Setup<Context, Event, Name> = {
+	state: (definition: StateDefinition<Context, Event, Name, nil>) -> State<Context, Event, Name>,
+	withMemory: <Memory>(factory: (context: Context, data: any) -> Memory) -> MemoryBuilder<Context, Event, Name, Memory>,
+	tree: (definition: TreeDefinition<Context, Event, Name>) -> Tree<Context, Event, Name>,
+	goTo: (target: Name, data: any?) -> GoTo<Name>,
+	new: (tree: Tree<Context, Event, Name>, context: Context, options: MachineOptions<Context, Name>?) -> Machine<Context, Event, Name>,
+}
+```
+
+- `Context` — the data shared by the whole machine, passed to every state function.
+- `Event` — the names of the events the machine can be sent, usually a union of strings.
+- `Name` — the names of the states, a union of strings. Each name is used once in the whole tree.
+
+## state <Badge type="tip" text="Added in 0.1.0" />
+
+```luau
+S.state(definition: StateDefinition<Context, Event, Name, nil>): State<Context, Event, Name>
+```
+
+Checks a state with no memory and freezes it. The fields of `definition` are listed on the
+[States](/guide/states#state-definition) page.
+
+- `definition: StateDefinition` — the state's children, duration, handlers and functions.
+
+Returns the checked [`State`](/guide/typing#state).
+
+| | Cause | Message |
+| --- | --- | --- |
+| <Badge type="danger" text="Error" /> | `definition` is not a table | `SuperState.state: a state is a table.` |
+| <Badge type="danger" text="Error" /> | `states`, `on`, `onStart`, `onProcess` or `onEnd` has the wrong type | `SuperState.state: '<field>' must be a <type>.` |
+| <Badge type="danger" text="Error" /> | `initial` is not a string | `SuperState.state: 'initial' must be a state's name.` |
+| <Badge type="danger" text="Error" /> | `duration` is negative, or a `{ min, max }` with `min > max` | `SuperState.state: 'duration' must be seconds (0 or more) or { min, max }.` |
+| <Badge type="danger" text="Error" /> | `onTimeUp` is not a name or a function | `SuperState.state: 'onTimeUp' must be a state's name or a function.` |
+| <Badge type="danger" text="Error" /> | `definition` sets `identifier` or `memory` | `SuperState.state: 'identifier' and 'memory' are set by SuperState. Use withMemory for a state's memory.` |
+| <Badge type="danger" text="Error" /> | An entry of `on` is not a name mapped to a name or a function | `SuperState.state: 'on' maps an event's name to a state's name or a function.` |
+| <Badge type="danger" text="Error" /> | A child in `states` was not made with `state` | `SuperState.state: 'states' maps names to states made with state.` |
+
+## withMemory <Badge type="tip" text="Added in 0.1.0" />
+
+```luau
+S.withMemory<Memory>(
+	factory: (context: Context, data: any) -> Memory -- Makes the state's memory on each entry
+): MemoryBuilder<Context, Event, Name, Memory>
+```
+
+Gives the next state data of its own. `factory` runs each time the state is entered, before `onStart`, and what it
+returns becomes `run.memory` until the state is left. The memory type is inferred from what `factory` returns, so
+`run.memory` is typed inside that state's own functions.
+
+- `factory` — called with:
+  - `context: Context` — the machine's context.
+  - `data: any` — the data of the `goTo` or event that entered the state.
+
+  It returns the memory, of any type.
+
+Returns a [`MemoryBuilder`](#memorybuilder), whose `state` method builds the state.
+
+| | Cause | Message |
+| --- | --- | --- |
+| <Badge type="danger" text="Error" /> | `factory` is not a function | `SuperState.withMemory: the memory factory must be a function.` |
+
+::: code-group
+
+```luau [ReplicatedStorage/EnemyStates.luau]
+const attacking = S.withMemory(function(context, data)
+	return {
+		swings = 0,
+	}
+end):state({
+	onProcess = function(context, run, now)
+		run.memory.swings += 1
+
+		return if run.memory.swings >= 3 then S.goTo("chasing") else nil
+	end,
+})
+```
+
+:::
+
+### MemoryBuilder <Badge type="tip" text="Added in 0.1.0" />
+
+```luau
+MemoryBuilder:state(definition: StateDefinition<Context, Event, Name, Memory>): State<Context, Event, Name>
+```
+
+Checks and freezes the state, as [`state`](#state) does, with the memory factory attached. Every function of
+`definition` gets a `run` whose `memory` has the type the factory returns. It raises the same errors as
+[`state`](#state).
+
+## tree <Badge type="tip" text="Added in 0.1.0" />
+
+```luau
+S.tree(definition: TreeDefinition<Context, Event, Name>): Tree<Context, Event, Name>
+```
+
+Checks the whole tree, indexes every state by name, and freezes it. Build it once and share it between every machine.
+
+- `definition` — a table with:
+  - `initial: Name` — the outermost state a machine starts in.
+  - `states: { [Name]: State }` — the outermost states, made with [`state`](#state) or [`withMemory`](#withmemory).
+
+Returns the checked [`Tree`](/guide/trees).
+
+| | Cause | Message |
+| --- | --- | --- |
+| <Badge type="danger" text="Error" /> | `definition` is not a table with a `states` table | `SuperState.tree: a tree is { initial, states }.` |
+| <Badge type="danger" text="Error" /> | An outermost state was not made with `state` | `SuperState.tree: 'states' maps names to states made with state.` |
+| <Badge type="danger" text="Error" /> | A name is used twice anywhere in the tree | `SuperState.tree: the state '<name>' is used twice. A name must be used once in the whole tree.` |
+| <Badge type="danger" text="Error" /> | `initial` is not one of the outermost states | `SuperState.tree: 'initial' must be one of the outermost states.` |
+| <Badge type="danger" text="Error" /> | A state with children has no `initial`, or one that is not a child | `SuperState.tree: the state '<name>' holds other states and needs an 'initial' that is one of them.` |
+| <Badge type="danger" text="Error" /> | A state has an `initial` but no children | `SuperState.tree: the state '<name>' has an 'initial' but holds no states.` |
+| <Badge type="danger" text="Error" /> | A handler in `on` or `onTimeUp` names a state the tree does not have | `SuperState.tree: the state '<name>' goes to '<target>' on <event>, which is not in the tree.` |
+
+## goTo <Badge type="tip" text="Added in 0.1.0" />
+
+```luau
+S.goTo(
+	target: Name, -- The state to move to
+	data: any? -- Reaches every state entered, as run.data
+): GoTo<Name>
+```
+
+Makes a [`GoTo`](/guide/typing#goto), the value that `onProcess` and handler functions return to move the machine.
+Return `nil` instead to stay, or to pass an event on to the outer states.
+
+| | Cause | Message |
+| --- | --- | --- |
+| <Badge type="danger" text="Error" /> | `target` is not a string | `SuperState.goTo: the target is a state's name.` |
+
+## new <Badge type="tip" text="Added in 0.1.0" />
+
+```luau
+S.new(
+	tree: Tree<Context, Event, Name>, -- The tree to run
+	context: Context, -- The data shared by every state of this machine
+	options: MachineOptions<Context, Name>? -- The start time, hooks, random source and move limit
+): Machine<Context, Event, Name>
+```
+
+Makes a machine and starts it: it enters the tree's `initial` state and its initial children at once, at
+`options.at`. The fields of `options` are listed under [MachineOptions](/guide/machines#machineoptions).
+
+Returns the started [`Machine`](/guide/machines).
+
+| | Cause | Message |
+| --- | --- | --- |
+| <Badge type="danger" text="Error" /> | `tree` was not made with `tree` | `SuperState.new: the tree must be made with tree.` |
+| <Badge type="danger" text="Error" /> | `options.maxMoves` is less than 1 | `SuperState.new: 'maxMoves' must be 1 or more.` |

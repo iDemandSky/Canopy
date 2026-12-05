@@ -1,0 +1,204 @@
+---
+title: Machines
+description: Send events to a machine, process it with the time, move it directly, and watch it with hooks.
+outline: [2, 3]
+---
+
+# Machines
+
+A machine is made from a tree with [`S.new`](/guide/setup#new). It keeps the states it is in and one
+[run](/guide/typing#run) for each, and it reads no clock: every call that moves it uses the time you pass, or the time
+of the last `process`.
+
+The examples on this page use a machine like this:
+
+::: code-group
+
+```luau [ServerScriptService/Enemies.server.luau]
+const ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+const EnemyStates = require(ReplicatedStorage.EnemyStates)
+
+const S = EnemyStates.S
+
+const machine = S.new(EnemyStates.tree, {
+	model = workspace.Goblin,
+	target = nil,
+}, {
+	at = os.clock(),
+})
+```
+
+:::
+
+## How a machine moves
+
+A machine is always in a path of states, from an outermost state down to an innermost one. A move to a target:
+
+1. finds the part of the current path that the target's path shares,
+2. leaves every state below it, innermost first,
+3. enters every state down to the target, then the target's `initial` child and its `initial` child, until a state
+   with no children.
+
+A target that is already in the path is left and entered again, with a new run. A target the tree does not have
+leaves the machine where it is, with one warning per tree and name.
+
+## Moving the machine
+
+### send <Badge type="tip" text="Added in 0.1.0" />
+
+```luau
+machine:send(
+	event: Event, -- The event's name
+	data: any?, -- Passed to a handler function, and to the states entered
+	at: number? -- The time of the event; the last process time by default
+): boolean
+```
+
+Sends an event to the innermost state, then outwards until a state's [handler](/guide/states#handlers) takes it.
+Returns whether the machine moved. Called while the machine is moving, the event waits until the move has finished,
+and `send` returns `false`.
+
+### process <Badge type="tip" text="Added in 0.1.0" />
+
+```luau
+machine:process(now: number): boolean
+```
+
+Advances the machine to `now`:
+
+1. Each state whose `run.endsAt` has passed runs its time-up, from that state outwards, once per stay.
+2. Each state's `onProcess` runs, outermost first. The first one to return a `goTo` moves the machine.
+3. After a move, it starts again from step 1, until nothing moves or it has made `maxMoves` moves.
+
+Returns whether the machine moved. A machine that is moving or stopped returns `false` at once.
+
+- `now: number` — the current time, in the same clock as `options.at`, such as `os.clock()`.
+
+| | Cause | Message |
+| --- | --- | --- |
+| <Badge type="warning" text="Warning" /> | `maxMoves` moves were made in one call | `SuperState: stopped after <moves> moves in one process, at '<path>'.` |
+| <Badge type="warning" text="Warning" /> | `onProcess` returned something that is not a `goTo` | `SuperState: '<name>' returned something that is not a goTo from onProcess.` |
+| <Badge type="warning" text="Warning" /> | A handler function returned something that is not a `goTo` | `SuperState: a handler of '<name>' returned something that is not a goTo.` |
+
+### goTo <Badge type="tip" text="Added in 0.1.0" />
+
+```luau
+machine:goTo(
+	target: Name, -- The state to move to
+	data: any?, -- Reaches every state entered, as run.data
+	at: number? -- The time of the move; the last process time by default
+): boolean
+```
+
+Moves the machine to `target` at once, as a returned `goTo` would. Returns `false` when the tree has no state named
+`target`. Called while the machine is moving, the move waits until the current one has finished, and `goTo` returns
+whether the tree has `target`.
+
+| | Cause | Message |
+| --- | --- | --- |
+| <Badge type="warning" text="Warning" /> | The tree has no state named `target` (once per tree and name) | `SuperState: '<target>' is not in the tree, so the machine stays where it is.` |
+
+### stop <Badge type="tip" text="Added in 0.1.0" />
+
+```luau
+machine:stop(): ()
+```
+
+Leaves every state, innermost first, running `onEnd` and `onExit` for each, and stops the machine for good. A stopped
+machine ignores `send`, `goTo` and `process`. Call it when the owner is removed.
+
+## Reading the machine
+
+### isIn <Badge type="tip" text="Added in 0.1.0" />
+
+```luau
+machine:isIn(name: Name): boolean
+```
+
+Returns whether the machine is in `name`, or in a state inside it.
+
+### getPath <Badge type="tip" text="Added in 0.1.0" />
+
+```luau
+machine:getPath(): { Name }
+```
+
+Returns a copy of the names of the states the machine is in, outermost first.
+
+### getLeaf <Badge type="tip" text="Added in 0.1.0" />
+
+```luau
+machine:getLeaf(): Name?
+```
+
+Returns the innermost state the machine is in, or `nil` once it has stopped.
+
+### getRun <Badge type="tip" text="Added in 0.1.0" />
+
+```luau
+machine:getRun(name: Name): Run<any>?
+```
+
+Returns the [run](/guide/typing#run) of `name` while the machine is in it, or `nil`.
+
+### isStopped <Badge type="tip" text="Added in 0.1.0" />
+
+```luau
+machine:isStopped(): boolean
+```
+
+Returns whether [`stop`](#stop) has been called.
+
+### getContext <Badge type="tip" text="Added in 0.1.0" />
+
+```luau
+machine:getContext(): Context
+```
+
+Returns the context the machine was made with.
+
+### getTree <Badge type="tip" text="Added in 0.1.0" />
+
+```luau
+machine:getTree(): Tree<Context, Event, Name>
+```
+
+Returns the [tree](/guide/trees) the machine was made from.
+
+## Options
+
+### MachineOptions <Badge type="tip" text="Added in 0.1.0" />
+
+```luau
+type MachineOptions<Context, Name> = {
+	at: number?,
+	hooks: Hooks<Context, Name>?,
+	random: Random?,
+	maxMoves: number?,
+}
+```
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `at` | `number?` | `0` | The start time. Pass the clock you will pass to `process`. |
+| `hooks` | [`Hooks`](#hooks)`?` | `{}` | Functions told about each move. |
+| `random` | `Random?` | `math.random` | Rolls `{ min, max }` durations. Pass a seeded `Random` for repeatable runs. |
+| `maxMoves` | `number?` | `16` | How many moves one `process` may make, so states that send each other back and forth cannot hang. |
+
+### Hooks <Badge type="tip" text="Added in 0.1.0" />
+
+```luau
+type Hooks<Context, Name> = {
+	onEnter: ((context: Context, name: Name, run: Run<any>) -> ())?,
+	onExit: ((context: Context, name: Name, run: Run<any>) -> ())?,
+	onChanged: ((context: Context, path: { Name }, previousPath: { Name }, at: number) -> ())?,
+}
+```
+
+Hooks tell the owner what the machine does, without adding code to every state. Use them to play animations, replicate
+the state, or log.
+
+- `onEnter` — after a state's `onStart`, with the state's name and run.
+- `onExit` — after a state's `onEnd`, with the state's name and run.
+- `onChanged` — once after each move, with copies of the new and the previous path, and the time of the move.

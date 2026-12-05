@@ -5,8 +5,10 @@ export default defineConfig({
   title: "SuperState",
   description: "A hierarchical state machine for Roblox (Luau).",
   base: '/SuperState/',
+  head: [['link', { rel: 'icon', type: 'image/svg+xml', href: '/SuperState/favicon.svg' }]],
   themeConfig: {
     // https://vitepress.dev/reference/default-theme-config
+    logo: { light: '/logo-light.svg', dark: '/logo-dark.svg' },
     nav: [
       { text: 'Home', link: '/' },
       { text: 'About', link: '/introduction/about' },
@@ -17,16 +19,35 @@ export default defineConfig({
       {
         text: 'Introduction',
         items: [
-          { text: 'About', link: '/introduction/about' }
+          { text: 'About', link: '/introduction/about' },
+          { text: 'Why SuperState', link: '/introduction/why' }
         ]
       },
       {
         text: 'Guide',
         items: [
           { text: 'Getting started', link: '/guide/getting-started' },
+          { text: 'Setup', link: '/guide/setup' },
+          { text: 'States', link: '/guide/states' },
+          { text: 'Machines', link: '/guide/machines' },
+          { text: 'Trees', link: '/guide/trees' },
           { text: 'Typing', link: '/guide/typing' }
         ]
-      }
+      },
+      {
+        text: 'Versions',
+        items: [
+          { text: 'Migration', link: '/versions/migration' }
+        ]
+      },
+      {
+        text: 'Examples',
+        items: [
+          { text: 'Character', link: '/examples/character' },
+          { text: 'Enemy AI', link: '/examples/enemy-ai' },
+          { text: 'Recipes', link: '/examples/recipes' }
+        ]
+      },
     ],
 
     socialLinks: [

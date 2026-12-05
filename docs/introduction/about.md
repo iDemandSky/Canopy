@@ -1,23 +1,46 @@
 ---
-title: About
-description: What SuperState is and when to use it.
+title: SuperState
+description: What SuperState is, how it works, and what it gives you.
 ---
 
 # SuperState
 
 SuperState is a hierarchical state machine for Roblox, written in Luau. A state can hold child states, and a parent
-state is called a **superstate**. For example, `fighting` can be the superstate of `choosing` and `attacking`.
+state is called a **superstate**. `knockedBack` can be the superstate of `flying` and `groundImpact`, so an event that
+`flying` does not handle, such as being knocked back again, is handled once by `knockedBack` for all of its children.
 
 ::: warning In development
-SuperState is in early development. Its API is not stable yet.
+SuperState is in early development and has not been published yet. Its API may still change.
 :::
 
 ## How it works
 
-1. **Name your types.** `setup` takes the types of the shared context, the events and the state names, so the type
-   checker can check everything built from it.
-2. **Build a tree.** Describe the states once: their children, their durations, their own memory, and the events they
-   handle. The tree is checked and frozen, so many machines can share it.
-3. **Make a machine.** Each owner gets its own machine from the tree, with its own context.
-4. **Process and send events.** Process the machine each frame to run timed states, and send events to it. An event goes
-   to the innermost active state first, then outwards to its superstates.
+1. **Name your types.** [`setup`](/guide/setup#setup) takes the types of the shared context, the events and the state
+   names, so the analyzer can check everything built from it.
+2. **Build a tree.** Describe the [states](/guide/states) once: their children, durations, memory, and the events they
+   handle. The [tree](/guide/trees) is checked and frozen, so every machine can share it.
+3. **Make a machine.** Each owner, such as a character or an enemy, gets its own [machine](/guide/machines) from the
+   tree, with its own context.
+4. **Send events and process.** Send events as things happen, and call `process` with the current time to run timed
+   states and each state's `onProcess`.
+
+## What you get
+
+- **Nested states.** A state's children inherit its event handlers, so behaviour shared by a group of states is written
+  once, on their superstate.
+- **Types in your editor.** The analyzer reports a misspelt state, an unknown event, and a wrong field in the context
+  or in a state's memory. See [Typing](/guide/typing).
+- **Memory for each state.** [`withMemory`](/guide/setup#withmemory) gives a state data of its own, made on each entry
+  and dropped when it leaves, typed from the function that makes it.
+- **Timed states.** A state with a [`duration`](/guide/states#timed-states) runs `onTimeUp` once it has lasted that
+  long. A `{ min, max }` duration is rolled on each entry.
+- **Clear moves.** A move leaves only the states the current and target paths don't share, and enters down to the
+  target and its initial children, with a hook for each step. See [How a machine moves](/guide/machines#how-a-machine-moves).
+- **Checked definitions.** A tree raises an error for a name used twice, a parent with no initial child, or a handler
+  that leads to a state the tree does not have. Each object SuperState builds carries a private identifier, so a
+  hand-written table cannot pass as one.
+- **No clock and no side effects.** A machine reads no clock and writes nothing outside itself. You pass the time, so a
+  test can step it to any moment.
+
+Continue with the [Getting started](/guide/getting-started) guide, or read [Why SuperState](/introduction/why) for the
+reasons behind it.
