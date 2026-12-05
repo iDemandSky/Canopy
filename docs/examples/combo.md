@@ -28,7 +28,7 @@ const COMBO: { Skill } = {
 }
 const MAX_GAP = 1
 
-const S: SuperState.Setup<Context, Event, Name, Skill> = SuperState.setup()
+const S = SuperState.setup<<Context, Event, Name, Skill, Skill>>()
 
 -- Whether the last skills are the combo, each started within MAX_GAP seconds of the one before.
 const function isComboReady(history: SuperState.History<Name, Skill>): boolean
@@ -54,7 +54,7 @@ const tree = S.tree({
 	states = {
 		free = S.state({
 			on = {
-				skillUsed = function(context, run, skill: Skill)
+				skillUsed = function(context, run, skill)
 					if isComboReady(context.history) then
 						context.history:clear()
 
@@ -67,7 +67,11 @@ const tree = S.tree({
 		}),
 		usingSkill = S.state({
 			record = function(context, run)
-				return run.data
+				const skill = run.data
+
+				assert(skill, "usingSkill is entered with the skill used")
+
+				return skill
 			end,
 			on = {
 				skillEnded = "free",

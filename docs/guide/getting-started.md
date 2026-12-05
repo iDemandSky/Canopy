@@ -44,9 +44,10 @@ const SuperState = require("@SuperState")
 
 ## Name your types
 
-Call [`setup`](/guide/setup#setup) once per kind of machine, and annotate it with three types: the context every state
-can read, the events the machine can be sent, and the names of its states. Everything built with `S` is then checked
-against them.
+Call [`setup`](/guide/setup#setup) once per kind of machine, with its types between `<<` and `>>`: the context every
+state can read, the events the machine can be sent, the names of its states, the data events carry, and what the
+[history](/guide/history) records. Pass `nil` for the last two when you don't use them. Everything built with `S` is
+then checked against these types.
 
 ::: code-group
 
@@ -57,7 +58,7 @@ export type Context = { health: number }
 export type Event = "knockedBack" | "landed"
 export type Name = "free" | "knockedBack" | "flying" | "groundImpact"
 
-const S: SuperState.Setup<Context, Event, Name> = SuperState.setup()
+const S = SuperState.setup<<Context, Event, Name, nil, nil>>()
 ```
 
 :::

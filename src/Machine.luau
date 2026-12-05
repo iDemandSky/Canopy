@@ -3,9 +3,9 @@ const Identifier = require("./Identifier")
 const Tree = require("./Tree")
 const Types = require("./Types")
 
-type Run = Types.Run<any>
-type GoTo = Types.GoTo<any>
-type State = Types.State<any, any, any>
+type Run = Types.Run<string, any, any>
+type GoTo = Types.GoTo<string, any>
+type State = Tree.BuiltState
 
 const DEFAULT_MAX_MOVES = 16
 
@@ -21,12 +21,12 @@ type Queued = { event: any?, target: string?, data: any, at: number }
 
 type Fields = {
 	identifier: Identifier.MachineIdentifier,
-	tree: any,
+	tree: Tree.BuiltTree,
 	context: any,
-	hooks: Types.Hooks<any, any>,
+	hooks: Types.Hooks<any, any, any>,
 	random: Random?,
 	maxMoves: number,
-	history: any?,
+	history: Types.History<any, any>?,
 	-- The history entry of each recorded run, so leaving the state can set `leftAt`.
 	entryOf: { [Run]: Types.HistoryEntry<any, any> },
 	path: { string },
@@ -79,13 +79,12 @@ const function enter(self: Self, name: string, data: any, at: number)
 		const entry: Types.HistoryEntry<any, any> = {
 			name = name,
 			record = state.record(self.context, run),
-			data = data,
 			enteredAt = at,
 			leftAt = nil,
 		}
 
 		self.entryOf[run] = entry
-		History.push(self.history, entry)
+		History.push(self.history :: any, entry)
 	end
 
 	if state.onStart then
@@ -274,12 +273,16 @@ const function step(self: Self, now: number): boolean
 end
 
 --- A started machine in the tree's `initial` state and its initial children.
-function Machine.new(tree: any, context: any, options: Types.MachineOptions<any, any>?): any
+function Machine.new(
+	tree: Types.Tree<any, any, any, any, any>,
+	context: any,
+	options: Types.MachineOptions<any, any, any, any>?
+): Types.Machine<any, any, any, any, any>
 	if not Tree.isTree(tree) then
 		error("SuperState.new: the tree must be made with tree.", 3)
 	end
 
-	const given: Types.MachineOptions<any, any> = options or {}
+	const given: Types.MachineOptions<any, any, any, any> = options or {}
 	const maxMoves = given.maxMoves or DEFAULT_MAX_MOVES
 
 	if type(maxMoves) ~= "number" or maxMoves < 1 then
@@ -315,7 +318,8 @@ function Machine.new(tree: any, context: any, options: Types.MachineOptions<any,
 	self.isBusy = false
 	flush(self)
 
-	return self
+	-- `Types.Machine` is the public face of these methods.
+	return self :: any
 end
 
 --- Whether `value` was made by `new`.

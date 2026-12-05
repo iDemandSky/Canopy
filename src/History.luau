@@ -27,7 +27,7 @@ const function firstOf(self: Self, count: number?): number
 end
 
 --- A history keeping the last `limit` entries.
-function History.new(options: Types.HistoryOptions?): any
+function History.new(options: Types.HistoryOptions?): Types.History<any, any>
 	const given: Types.HistoryOptions = options or {}
 	const limit = given.limit or DEFAULT_LIMIT
 
@@ -35,6 +35,7 @@ function History.new(options: Types.HistoryOptions?): any
 		error("SuperState.history: 'limit' must be 1 or more.", 3)
 	end
 
+	-- `Types.History` is the public face of these methods.
 	return setmetatable(
 		{
 			identifier = Identifier.history,
@@ -42,7 +43,7 @@ function History.new(options: Types.HistoryOptions?): any
 			entries = {},
 		} :: Fields,
 		History
-	)
+	) :: any
 end
 
 --- Whether `value` was made by `history`.

@@ -7,7 +7,7 @@ type Context = { history: SuperState.History<Name, Skill> }
 type Event = "skillUsed" | "skillEnded"
 type Name = "free" | "usingSkill" | "ultimate"
 
-const S: SuperState.Setup<Context, Event, Name, Skill> = SuperState.setup()
+const S = SuperState.setup<<Context, Event, Name, Skill, Skill>>()
 
 const COMBO: { Skill } = {
 	"slash",
@@ -20,7 +20,7 @@ const tree = S.tree({
 	states = {
 		free = S.state({
 			on = {
-				skillUsed = function(context, run, skill: Skill)
+				skillUsed = function(context, run, skill)
 					if context.history:endsWith(COMBO) then
 						return S.goTo("ultimate", skill)
 					end
@@ -31,7 +31,7 @@ const tree = S.tree({
 		}),
 		usingSkill = S.state({
 			record = function(context, run)
-				return run.data
+				return run.data or "slash"
 			end,
 			on = {
 				skillEnded = "free",
@@ -72,6 +72,7 @@ const wrongState = S.state({
 	end,
 })
 const wrongRecords: { number } = history:getRecords() -- EXPECT records are Skills
+machine:send("skillUsed", "jump") -- EXPECT the data must be a Skill
 const _wrongCombo = history:endsWith({
 	"jump", -- EXPECT not a Skill
 })

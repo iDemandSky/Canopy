@@ -6,7 +6,7 @@ type Context = { health: number }
 type Event = "knockedBack" | "landed"
 type Name = "free" | "flying"
 
-const S: SuperState.Setup<Context, Event, Name> = SuperState.setup()
+const S = SuperState.setup<<Context, Event, Name, nil, nil>>()
 
 const counted = S.withMemory(function()
 	return {

@@ -10,8 +10,8 @@ A history keeps the last stays in the states you choose to record, each with a v
 entered with, and when it was entered and left. Read it from any state's functions to react to what happened before,
 such as a sequence of skills that turns the next one into its ultimate form.
 
-The examples on this page use this setup. `Record` is the fourth type of [`Setup`](/guide/setup#setup-type), the type
-of what each recorded state adds:
+The examples on this page use this setup. `Data` is `Skill`, the skill each event carries, and `Record` is
+`Skill` too, what each recorded state adds:
 
 ::: code-group
 
@@ -23,7 +23,7 @@ type Context = { history: SuperState.History<Name, Skill> }
 type Event = "skillUsed" | "skillEnded"
 type Name = "free" | "usingSkill" | "ultimate"
 
-const S: SuperState.Setup<Context, Event, Name, Skill> = SuperState.setup()
+const S = SuperState.setup<<Context, Event, Name, Skill, Skill>>()
 ```
 
 :::
@@ -34,21 +34,27 @@ Give a state a `record` function. Each time the state is entered, the machine ad
 `record` returns. Only states with `record` are added, so the steps inside a skill do not fill the history.
 
 ```luau
-record: (context: Context, run: Run<Memory>) -> Record
+record: (context: Context, run: Run<Name, Data, Memory>) -> Record
 ```
 
 - `context: Context` — the machine's context.
-- `run: Run<Memory>` — the new stay. `run.data` is the data the state was entered with, such as the skill used.
+- `run: Run<Name, Data, Memory>` — the new stay. `run.data` is the data the state was entered with, such as the skill
+  used.
 
-`record` runs on entry, after the state's memory factory and before `onStart`. Return the data, or a copy of the parts of the
-context you want to keep: the context itself keeps changing after the entry is made.
+`record` runs on entry, after the state's memory factory and before `onStart`. Return the data, or a copy of the parts
+of the context you want to keep: the context itself keeps changing after the entry is made. `run.data` is optional,
+because a state can be entered without data, so check it before returning it as a `Record`.
 
 ::: code-group
 
 ```luau [ReplicatedStorage/SkillStates.luau]
 const usingSkill = S.state({
 	record = function(context, run)
-		return run.data
+		const skill = run.data
+
+		assert(skill, "usingSkill is entered with the skill used")
+
+		return skill
 	end,
 	on = {
 		skillEnded = "free",
@@ -144,7 +150,6 @@ Removes every entry, for example when a combo should start over.
 type HistoryEntry<Name, Record> = {
 	name: Name,
 	record: Record,
-	data: any,
 	enteredAt: number,
 	leftAt: number?,
 }
@@ -154,7 +159,6 @@ type HistoryEntry<Name, Record> = {
 | --- | --- | --- |
 | `name` | `Name` | The recorded state. |
 | `record` | `Record` | What the state's `record` returned on entry. |
-| `data` | `any` | The data of the `goTo` or event that entered the state. |
 | `enteredAt` | `number` | When the state was entered. |
 | `leftAt` | `number?` | When the state was left, or `nil` while the machine is still in it. |
 

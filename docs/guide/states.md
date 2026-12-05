@@ -20,7 +20,7 @@ type Context = { model: Model, target: Model? }
 type Event = "spotted" | "lost" | "hit"
 type Name = "idle" | "fighting" | "chasing" | "attacking" | "stunned"
 
-const S: SuperState.Setup<Context, Event, Name> = SuperState.setup()
+const S = SuperState.setup<<Context, Event, Name, Model, nil>>()
 ```
 
 :::
@@ -28,16 +28,16 @@ const S: SuperState.Setup<Context, Event, Name> = SuperState.setup()
 ## State definition <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau
-type StateDefinition<Context, Event, Name, Memory, Record = nil> = {
-	states: { [Name]: State<Context, Event, Name, Record> }?,
+type StateDefinition<Context, Event, Name, Data, Memory, Record> = {
+	states: { [Name]: State<Context, Event, Name, Data, Record> }?,
 	initial: Name?,
 	duration: Duration?,
-	on: { [Event]: Handler<Context, Name, Memory> }?,
-	onTimeUp: Handler<Context, Name, Memory>?,
-	onStart: ((context: Context, run: Run<Memory>) -> ())?,
-	onProcess: ((context: Context, run: Run<Memory>, now: number) -> GoTo<Name>?)?,
-	onEnd: ((context: Context, run: Run<Memory>) -> ())?,
-	record: ((context: Context, run: Run<Memory>) -> Record)?,
+	on: { [Event]: Handler<Context, Name, Data, Memory> }?,
+	onTimeUp: Handler<Context, Name, Data, Memory>?,
+	onStart: ((context: Context, run: Run<Name, Data, Memory>) -> ())?,
+	onProcess: ((context: Context, run: Run<Name, Data, Memory>, now: number) -> GoTo<Name, Data>?)?,
+	onEnd: ((context: Context, run: Run<Name, Data, Memory>) -> ())?,
+	record: ((context: Context, run: Run<Name, Data, Memory>) -> Record)?,
 }
 ```
 
@@ -56,7 +56,7 @@ type StateDefinition<Context, Event, Name, Memory, Record = nil> = {
 The functions get:
 
 - `context: Context` — the machine's context.
-- `run: Run<Memory>` — this stay in the state. See [Run](/guide/typing#run).
+- `run: Run<Name, Data, Memory>` — this stay in the state. See [Run](/guide/typing#run).
 - `now: number` — the time passed to `process`.
 
 ## Nested states
@@ -91,7 +91,7 @@ const fighting = S.state({
 A handler decides what an event does. It is one of:
 
 - **A state's name.** The machine moves to that state.
-- **A function** `(context: Context, run: Run<Memory>, data: any) -> GoTo<Name>?`. Return
+- **A function** `(context: Context, run: Run<Name, Data, Memory>, data: Data?) -> GoTo<Name, Data>?`. Return
   [`S.goTo(name, data)`](/guide/setup#goto) to move, or `nil` to pass the event on to the outer states.
 
 An event goes to the innermost active state first, then to each superstate outwards. The first state whose handler

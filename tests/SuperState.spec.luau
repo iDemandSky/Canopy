@@ -7,7 +7,8 @@ const SuperState = require("../src")
 
 type Context = { log: { string } }
 
-const S = SuperState.setup()
+-- The specs try untyped and hand-written values on purpose, so their setup is typed loosely.
+const S = SuperState.setup<<any, string, string, any, any>>()
 
 const function newLogMachine(tree: any, options: any?)
 	const context: Context = {

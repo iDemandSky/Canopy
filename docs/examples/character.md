@@ -30,7 +30,7 @@ export type Name =
 	| "wallImpact"
 	| "groundImpact"
 
-const S: SuperState.Setup<Context, Event, Name> = SuperState.setup()
+const S = SuperState.setup<<Context, Event, Name, string, nil>>()
 
 const tree = S.tree({
 	initial = "free",

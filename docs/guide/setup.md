@@ -6,9 +6,8 @@ outline: [2, 3]
 
 # Setup
 
-`setup` returns the builders for one kind of machine. Annotate the result with
-[`Setup`](#setup-type) and its types, and every state, tree, goTo and machine built from it is checked against
-them.
+`setup` returns the builders for one kind of machine. Give it the machine's types between `<<` and `>>`, and every
+state, tree, goTo and machine built from it is checked against them.
 
 The examples on this page start like this:
 
@@ -21,7 +20,7 @@ type Context = { model: Model, target: Model? }
 type Event = "spotted" | "lost" | "hit"
 type Name = "idle" | "fighting" | "chasing" | "attacking" | "stunned"
 
-const S: SuperState.Setup<Context, Event, Name> = SuperState.setup()
+const S = SuperState.setup<<Context, Event, Name, Model, nil>>()
 ```
 
 :::
@@ -29,21 +28,21 @@ const S: SuperState.Setup<Context, Event, Name> = SuperState.setup()
 ## setup <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau
-SuperState.setup(): Setup<any, any, any, any>
+SuperState.setup<<Context, Event, Name, Data, Record>>(): Setup<Context, Event, Name, Data, Record>
 ```
 
-Returns the builders below. Without an annotation they are typed with `any`, so nothing is checked. Annotate the local
-with `SuperState.Setup<Context, Event, Name, Record>` to type them. `Record` is optional.
+Returns the builders below, typed with the five types. Give all five, with `nil` for `Data` or `Record` when you don't
+use them: a type left out is not checked.
 
 ### Setup type <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau
-type Setup<Context, Event, Name, Record = nil> = {
-	state: (definition: StateDefinition<Context, Event, Name, nil, Record>) -> State<Context, Event, Name, Record>,
-	withMemory: <Memory>(factory: (context: Context, data: any) -> Memory) -> MemoryBuilder<Context, Event, Name, Memory, Record>,
-	tree: (definition: TreeDefinition<Context, Event, Name, Record>) -> Tree<Context, Event, Name, Record>,
-	goTo: (target: Name, data: any?) -> GoTo<Name>,
-	new: (tree: Tree<Context, Event, Name, Record>, context: Context, options: MachineOptions<Context, Name, Record>?) -> Machine<Context, Event, Name, Record>,
+type Setup<Context, Event, Name, Data, Record = nil> = {
+	state: (definition: StateDefinition<Context, Event, Name, Data, nil, Record>) -> State<Context, Event, Name, Data, Record>,
+	withMemory: <Memory>(factory: (context: Context, data: Data?) -> Memory) -> MemoryBuilder<Context, Event, Name, Data, Memory, Record>,
+	tree: (definition: TreeDefinition<Context, Event, Name, Data, Record>) -> Tree<Context, Event, Name, Data, Record>,
+	goTo: (target: Name, data: Data?) -> GoTo<Name, Data>,
+	new: (tree: Tree<Context, Event, Name, Data, Record>, context: Context, options: MachineOptions<Context, Name, Data, Record>?) -> Machine<Context, Event, Name, Data, Record>,
 	history: (options: HistoryOptions?) -> History<Name, Record>,
 }
 ```
@@ -51,14 +50,15 @@ type Setup<Context, Event, Name, Record = nil> = {
 - `Context` — the data shared by the whole machine, passed to every state function.
 - `Event` — the names of the events the machine can be sent, usually a union of strings.
 - `Name` — the names of the states, a union of strings. Each name is used once in the whole tree.
-- `Record` — what a recorded state adds to the [history](/guide/history). Optional, `nil` by default.
+- `Data` — what events and goTos carry, such as a skill's name or a target. `nil` when they carry nothing.
+- `Record` — what a recorded state adds to the [history](/guide/history). `nil` when nothing is recorded.
 
 [`history`](/guide/history#history) is listed on the History page.
 
 ## state <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau
-S.state(definition: StateDefinition<Context, Event, Name, nil, Record>): State<Context, Event, Name, Record>
+S.state(definition: StateDefinition<Context, Event, Name, Data, nil, Record>): State<Context, Event, Name, Data, Record>
 ```
 
 Checks a state with no memory and freezes it. The fields of `definition` are listed on the
@@ -83,8 +83,8 @@ Returns the checked [`State`](/guide/typing#state).
 
 ```luau
 S.withMemory<Memory>(
-	factory: (context: Context, data: any) -> Memory -- Makes the state's memory on each entry
-): MemoryBuilder<Context, Event, Name, Memory, Record>
+	factory: (context: Context, data: Data?) -> Memory -- Makes the state's memory on each entry
+): MemoryBuilder<Context, Event, Name, Data, Memory, Record>
 ```
 
 Gives the next state data of its own. `factory` runs each time the state is entered, before `onStart`, and what it
@@ -93,7 +93,7 @@ returns becomes `run.memory` until the state is left. The memory type is inferre
 
 - `factory` — called with:
   - `context: Context` — the machine's context.
-  - `data: any` — the data of the `goTo` or event that entered the state.
+  - `data: Data?` — the data of the `goTo` or event that entered the state.
 
   It returns the memory, of any type.
 
@@ -124,7 +124,7 @@ end):state({
 ### MemoryBuilder <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau
-MemoryBuilder:state(definition: StateDefinition<Context, Event, Name, Memory, Record>): State<Context, Event, Name, Record>
+MemoryBuilder:state(definition: StateDefinition<Context, Event, Name, Data, Memory, Record>): State<Context, Event, Name, Data, Record>
 ```
 
 Checks and freezes the state, as [`state`](#state) does, with the memory factory attached. Every function of
@@ -134,7 +134,7 @@ Checks and freezes the state, as [`state`](#state) does, with the memory factory
 ## tree <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau
-S.tree(definition: TreeDefinition<Context, Event, Name, Record>): Tree<Context, Event, Name, Record>
+S.tree(definition: TreeDefinition<Context, Event, Name, Data, Record>): Tree<Context, Event, Name, Data, Record>
 ```
 
 Checks the whole tree, indexes every state by name, and freezes it. Build it once and share it between every machine.
@@ -160,8 +160,8 @@ Returns the checked [`Tree`](/guide/trees).
 ```luau
 S.goTo(
 	target: Name, -- The state to move to
-	data: any? -- Reaches every state entered, as run.data
-): GoTo<Name>
+	data: Data? -- Reaches every state entered, as run.data
+): GoTo<Name, Data>
 ```
 
 Makes a [`GoTo`](/guide/typing#goto), the value that `onProcess` and handler functions return to move the machine.
@@ -175,10 +175,10 @@ Return `nil` instead to stay, or to pass an event on to the outer states.
 
 ```luau
 S.new(
-	tree: Tree<Context, Event, Name, Record>, -- The tree to run
+	tree: Tree<Context, Event, Name, Data, Record>, -- The tree to run
 	context: Context, -- The data shared by every state of this machine
-	options: MachineOptions<Context, Name, Record>? -- The start time, hooks, random source, move limit and history
-): Machine<Context, Event, Name, Record>
+	options: MachineOptions<Context, Name, Data, Record>? -- The start time, hooks, random source, move limit and history
+): Machine<Context, Event, Name, Data, Record>
 ```
 
 Makes a machine and starts it: it enters the tree's `initial` state and its initial children at once, at

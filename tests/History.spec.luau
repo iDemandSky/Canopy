@@ -5,7 +5,8 @@ local describe, it, expect = Lest.describe, Lest.it, Lest.expect
 
 const SuperState = require("../src")
 
-const S = SuperState.setup()
+-- The specs try untyped and hand-written values on purpose, so their setup is typed loosely.
+const S = SuperState.setup<<any, string, string, any, any>>()
 
 const COMBO = {
 	"slash",
@@ -90,8 +91,7 @@ describe(
 				expect(#entries).toBe(1)
 				expect(entries[1].name).toBe("usingSkill")
 				expect(entries[1].record).toBe("slash")
-				expect(entries[1].data).toBe("slash")
-				expect(entries[1].enteredAt).toBe(1)
+						expect(entries[1].enteredAt).toBe(1)
 				expect(entries[1].leftAt).toBe(1.5)
 			end
 		)

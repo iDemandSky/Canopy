@@ -1,13 +1,13 @@
---- The types of SuperState. `Context` is the machine's shared data, `Event` the names it can be sent, `Name` the names of its states, `Memory` a state's own data, and `Record` what a recorded state adds to the history.
+--- The public types of SuperState. `Context` is the machine's shared data, `Event` the names it can be sent, `Name` the names of its states, `Data` what events and goTos carry, `Memory` a state's own data, and `Record` what a recorded state adds to the history.
 const Identifier = require("./Identifier")
 
 const typing = {}
 
---- One stay in a state, made on entry. `onStart` may change `endsAt`.
-export type Run<Memory> = {
-	name: string,
+--- One stay in a state, as its own functions see it. `onStart` may change `endsAt`.
+export type Run<Name, Data, Memory> = {
+	name: Name,
 	--- The data of the `goTo` or event that entered the state.
-	data: any,
+	data: Data?,
 	--- The state's own data, made on each entry by its `withMemory` factory, `nil` without one.
 	memory: Memory,
 	startedAt: number,
@@ -16,70 +16,69 @@ export type Run<Memory> = {
 	isTimeUp: boolean,
 }
 
+--- One stay in a state, as code outside the state sees it. A state's memory is its own, so it is left out.
+export type RunInfo<Name, Data> = {
+	name: Name,
+	data: Data?,
+	startedAt: number,
+	endsAt: number,
+	isTimeUp: boolean,
+}
+
 --- Where a state leads, made with `goTo`.
-export type GoTo<Name> = {
+export type GoTo<Name, Data> = {
 	identifier: Identifier.GoToIdentifier,
 	target: Name,
-	data: any,
+	data: Data?,
 }
 
 --- Seconds, or `{ min, max }` rolled on each entry.
 export type Duration = number | { number }
 
 --- A state's name, or a function returning a `GoTo` (`nil` lets the outer states handle it).
-export type Handler<Context, Name, Memory> = Name | (context: Context, run: Run<Memory>, data: any) -> GoTo<Name>?
+export type Handler<Context, Name, Data, Memory> =
+	| Name
+	| (context: Context, run: Run<Name, Data, Memory>, data: Data?) -> GoTo<Name, Data>?
 
 --- A state as given to `state`.
-export type StateDefinition<Context, Event, Name, Memory, Record = nil> = {
-	states: { [Name]: State<Context, Event, Name, Record> }?,
+export type StateDefinition<Context, Event, Name, Data, Memory, Record> = {
+	states: { [Name]: State<Context, Event, Name, Data, Record> }?,
 	--- The child it starts in; required when it has `states`.
 	initial: Name?,
 	--- Runs `onTimeUp` once the state has lasted this long.
 	duration: Duration?,
-	on: { [Event]: Handler<Context, Name, Memory> }?,
+	on: { [Event]: Handler<Context, Name, Data, Memory> }?,
 	--- Handles the end of `duration`; `nil` passes it to the outer states.
-	onTimeUp: Handler<Context, Name, Memory>?,
-	onStart: ((context: Context, run: Run<Memory>) -> ())?,
+	onTimeUp: Handler<Context, Name, Data, Memory>?,
+	onStart: ((context: Context, run: Run<Name, Data, Memory>) -> ())?,
 	--- Returns a `GoTo` to change state, or `nil` to stay.
-	onProcess: ((context: Context, run: Run<Memory>, now: number) -> GoTo<Name>?)?,
-	onEnd: ((context: Context, run: Run<Memory>) -> ())?,
+	onProcess: ((context: Context, run: Run<Name, Data, Memory>, now: number) -> GoTo<Name, Data>?)?,
+	onEnd: ((context: Context, run: Run<Name, Data, Memory>) -> ())?,
 	--- Records each entry in the machine's history, with what it returns.
-	record: ((context: Context, run: Run<Memory>) -> Record)?,
+	record: ((context: Context, run: Run<Name, Data, Memory>) -> Record)?,
 }
 
---- A checked state, made with `state`. Its memory type is only known inside its own functions.
-export type State<Context, Event, Name, Record = nil> = {
-	identifier: Identifier.StateIdentifier,
-	states: { [Name]: State<Context, Event, Name, Record> }?,
-	initial: Name?,
-	duration: Duration?,
-	on: { [Event]: Handler<Context, Name, any> }?,
-	onTimeUp: Handler<Context, Name, any>?,
-	onStart: ((context: Context, run: Run<any>) -> ())?,
-	onProcess: ((context: Context, run: Run<any>, now: number) -> GoTo<Name>?)?,
-	onEnd: ((context: Context, run: Run<any>) -> ())?,
-	record: ((context: Context, run: Run<any>) -> Record)?,
-	memory: ((context: Context, data: any) -> any)?,
-}
+--- A checked state, made with `state`. Only SuperState reads its fields.
+export type State<Context, Event, Name, Data, Record = nil> = { identifier: Identifier.StateIdentifier }
 
 --- A tree as given to `tree`.
-export type TreeDefinition<Context, Event, Name, Record = nil> = {
+export type TreeDefinition<Context, Event, Name, Data, Record = nil> = {
 	initial: Name,
-	states: { [Name]: State<Context, Event, Name, Record> },
+	states: { [Name]: State<Context, Event, Name, Data, Record> },
 }
 
 --- A checked tree, shared by every machine made from it.
-export type Tree<Context, Event, Name, Record = nil> = {
+export type Tree<Context, Event, Name, Data, Record = nil> = {
 	identifier: Identifier.TreeIdentifier,
 	initial: Name,
 	--- Whether the tree has the state `name` at any depth.
-	hasState: (self: Tree<Context, Event, Name, Record>, name: string) -> boolean,
+	hasState: (self: Tree<Context, Event, Name, Data, Record>, name: string) -> boolean,
 	--- The names from the outermost state down to `name`.
-	getPath: (self: Tree<Context, Event, Name, Record>, name: Name) -> { Name }?,
+	getPath: (self: Tree<Context, Event, Name, Data, Record>, name: Name) -> { Name }?,
 	--- The state that holds `name`, `nil` for an outermost state.
-	getParent: (self: Tree<Context, Event, Name, Record>, name: Name) -> Name?,
+	getParent: (self: Tree<Context, Event, Name, Data, Record>, name: Name) -> Name?,
 	--- Whether `name` is `withinName` or a state inside it.
-	isWithin: (self: Tree<Context, Event, Name, Record>, name: Name, withinName: Name) -> boolean,
+	isWithin: (self: Tree<Context, Event, Name, Data, Record>, name: Name, withinName: Name) -> boolean,
 }
 
 --- One stay in a recorded state.
@@ -87,8 +86,6 @@ export type HistoryEntry<Name, Record> = {
 	name: Name,
 	--- What the state's `record` returned on entry.
 	record: Record,
-	--- The data of the `goTo` or event that entered the state.
-	data: any,
 	enteredAt: number,
 	--- When the state was left, `nil` while the machine is still in it.
 	leftAt: number?,
@@ -116,17 +113,17 @@ export type History<Name, Record> = {
 }
 
 --- What the owner is told as the machine enters, leaves and moves.
-export type Hooks<Context, Name> = {
-	onEnter: ((context: Context, name: Name, run: Run<any>) -> ())?,
-	onExit: ((context: Context, name: Name, run: Run<any>) -> ())?,
+export type Hooks<Context, Name, Data> = {
+	onEnter: ((context: Context, name: Name, run: RunInfo<Name, Data>) -> ())?,
+	onExit: ((context: Context, name: Name, run: RunInfo<Name, Data>) -> ())?,
 	onChanged: ((context: Context, path: { Name }, previousPath: { Name }, at: number) -> ())?,
 }
 
 --- How a machine is made.
-export type MachineOptions<Context, Name, Record = nil> = {
+export type MachineOptions<Context, Name, Data, Record = nil> = {
 	--- The start time, 0 by default.
 	at: number?,
-	hooks: Hooks<Context, Name>?,
+	hooks: Hooks<Context, Name, Data>?,
 	--- Rolls `{ min, max }` durations, `math.random` by default.
 	random: Random?,
 	--- How many moves one `process` may make, so states that send each other back and forth cannot hang. 16 by default.
@@ -136,52 +133,58 @@ export type MachineOptions<Context, Name, Record = nil> = {
 }
 
 --- One machine, made from a tree with `new`.
-export type Machine<Context, Event, Name, Record = nil> = {
+export type Machine<Context, Event, Name, Data, Record = nil> = {
 	identifier: Identifier.MachineIdentifier,
 	--- Runs time-ups and `onProcess` until nothing changes. Returns whether the machine moved.
-	process: (self: Machine<Context, Event, Name, Record>, now: number) -> boolean,
+	process: (self: Machine<Context, Event, Name, Data, Record>, now: number) -> boolean,
 	--- Sends an event to the innermost state, then outwards until one handles it. Returns whether the machine moved.
-	send: (self: Machine<Context, Event, Name, Record>, event: Event, data: any?, at: number?) -> boolean,
+	send: (self: Machine<Context, Event, Name, Data, Record>, event: Event, data: Data?, at: number?) -> boolean,
 	--- Moves to `target` at once. Returns `false` for a state the tree does not have.
-	goTo: (self: Machine<Context, Event, Name, Record>, target: Name, data: any?, at: number?) -> boolean,
+	goTo: (self: Machine<Context, Event, Name, Data, Record>, target: Name, data: Data?, at: number?) -> boolean,
 	--- Leaves every state, innermost first, and stops the machine for good.
-	stop: (self: Machine<Context, Event, Name, Record>) -> (),
+	stop: (self: Machine<Context, Event, Name, Data, Record>) -> (),
 	--- Whether the machine is in `name`, or in a state inside it.
-	isIn: (self: Machine<Context, Event, Name, Record>, name: Name) -> boolean,
-	isStopped: (self: Machine<Context, Event, Name, Record>) -> boolean,
+	isIn: (self: Machine<Context, Event, Name, Data, Record>, name: Name) -> boolean,
+	isStopped: (self: Machine<Context, Event, Name, Data, Record>) -> boolean,
 	--- A copy of the names it is in, outermost first.
-	getPath: (self: Machine<Context, Event, Name, Record>) -> { Name },
+	getPath: (self: Machine<Context, Event, Name, Data, Record>) -> { Name },
 	--- The innermost state it is in.
-	getLeaf: (self: Machine<Context, Event, Name, Record>) -> Name?,
-	--- The run of `name` while the machine is in it.
-	getRun: (self: Machine<Context, Event, Name, Record>, name: Name) -> Run<any>?,
-	getContext: (self: Machine<Context, Event, Name, Record>) -> Context,
-	getTree: (self: Machine<Context, Event, Name, Record>) -> Tree<Context, Event, Name, Record>,
+	getLeaf: (self: Machine<Context, Event, Name, Data, Record>) -> Name?,
+	--- The run of `name` while the machine is in it, without its memory.
+	getRun: (self: Machine<Context, Event, Name, Data, Record>, name: Name) -> RunInfo<Name, Data>?,
+	getContext: (self: Machine<Context, Event, Name, Data, Record>) -> Context,
+	getTree: (self: Machine<Context, Event, Name, Data, Record>) -> Tree<Context, Event, Name, Data, Record>,
 	--- The history given in its options.
-	getHistory: (self: Machine<Context, Event, Name, Record>) -> History<Name, Record>?,
+	getHistory: (self: Machine<Context, Event, Name, Data, Record>) -> History<Name, Record>?,
 }
 
 --- A state builder whose memory type is set, made by `withMemory`.
-export type MemoryBuilder<Context, Event, Name, Memory, Record = nil> = {
-	state: (self: MemoryBuilder<Context, Event, Name, Memory, Record>, definition: StateDefinition<Context, Event, Name, Memory, Record>) -> State<Context, Event, Name, Record>,
+export type MemoryBuilder<Context, Event, Name, Data, Memory, Record = nil> = {
+	state: (self: MemoryBuilder<Context, Event, Name, Data, Memory, Record>, definition: StateDefinition<Context, Event, Name, Data, Memory, Record>) -> State<Context, Event, Name, Data, Record>,
 }
 
---- The builders of one machine's types, made by `setup`.
-export type Setup<Context, Event, Name, Record = nil> = {
+--- The builders of one kind of machine, made by `setup`.
+export type Setup<Context, Event, Name, Data, Record = nil> = {
 	--- A checked state with no memory.
-	state: (definition: StateDefinition<Context, Event, Name, nil, Record>) -> State<Context, Event, Name, Record>,
+	state: (
+		definition: StateDefinition<Context, Event, Name, Data, nil, Record>
+	) -> State<Context, Event, Name, Data, Record>,
 	--- Gives the next state its own memory, made by `factory` on each entry and typed from what it returns.
-	withMemory: <Memory>(factory: (context: Context, data: any) -> Memory) -> MemoryBuilder<Context, Event, Name, Memory, Record>,
+	withMemory: <Memory>(
+		factory: (context: Context, data: Data?) -> Memory
+	) -> MemoryBuilder<Context, Event, Name, Data, Memory, Record>,
 	--- A checked tree. Errors on a repeated name, a missing `initial` or a handler leading to an unknown state.
-	tree: (definition: TreeDefinition<Context, Event, Name, Record>) -> Tree<Context, Event, Name, Record>,
+	tree: (
+		definition: TreeDefinition<Context, Event, Name, Data, Record>
+	) -> Tree<Context, Event, Name, Data, Record>,
 	--- Where a state leads, returned from `onProcess` or a handler. `data` reaches every state entered.
-	goTo: (target: Name, data: any?) -> GoTo<Name>,
+	goTo: (target: Name, data: Data?) -> GoTo<Name, Data>,
 	--- A started machine in the tree's `initial` state and its initial children.
 	new: (
-		tree: Tree<Context, Event, Name, Record>,
+		tree: Tree<Context, Event, Name, Data, Record>,
 		context: Context,
-		options: MachineOptions<Context, Name, Record>?
-	) -> Machine<Context, Event, Name, Record>,
+		options: MachineOptions<Context, Name, Data, Record>?
+	) -> Machine<Context, Event, Name, Data, Record>,
 	--- A history to give to `new`, keeping the last `limit` entries (16 by default).
 	history: (options: HistoryOptions?) -> History<Name, Record>,
 }

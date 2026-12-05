@@ -1,9 +1,39 @@
 const Identifier = require("./Identifier")
 const Types = require("./Types")
 
-type State = Types.State<any, any, any>
-type Tree = Types.Tree<any, any, any>
+type GoTo = Types.GoTo<string, any>
 type Duration = Types.Duration
+type StateDefinition = Types.StateDefinition<any, any, any, any, any, any>
+type TreeDefinition = Types.TreeDefinition<any, any, any, any, any>
+
+-- Makes a state's memory on each entry, from the context and the data it was entered with.
+export type MemoryFactory = (context: any, data: any) -> any
+
+-- A built state as SuperState reads it. The public `Types.State` hides these fields.
+export type BuiltState = {
+	identifier: Identifier.StateIdentifier,
+	states: { [string]: BuiltState }?,
+	initial: string?,
+	duration: Duration?,
+	on: { [string]: any }?,
+	onTimeUp: any,
+	onStart: ((any, any) -> ())?,
+	onProcess: ((any, any, number) -> any)?,
+	onEnd: ((any, any) -> ())?,
+	record: ((any, any) -> any)?,
+	memory: MemoryFactory?,
+}
+
+-- A built tree as SuperState reads it. `stateOf` maps each name to its state, `pathOf` to its names from the outermost down.
+export type BuiltTree = {
+	identifier: Identifier.TreeIdentifier,
+	initial: string,
+	states: { [string]: BuiltState },
+	stateOf: { [string]: BuiltState },
+	pathOf: { [string]: { string } },
+}
+
+type State = BuiltState
 
 --- Builds and checks states, trees and goTos, and answers questions about a tree.
 const api = {}
@@ -52,7 +82,7 @@ function api.isGoTo(value: any): boolean
 end
 
 --- Whether `duration` is seconds (0 or more) or `{ min, max }` with 0 <= min <= max.
-function api.isValidDuration(duration: any): boolean
+function api.isValidDuration(duration: Duration): boolean
 	if type(duration) == "number" then
 		return duration >= 0
 	end
@@ -61,7 +91,7 @@ function api.isValidDuration(duration: any): boolean
 		return false
 	end
 
-	const min, max = duration[1], duration[2]
+	const min: number?, max: number? = duration[1], duration[2]
 
 	if type(min) ~= "number" or type(max) ~= "number" then
 		return false
@@ -85,13 +115,16 @@ function api.rollDuration(duration: Duration, random: Random?): number
 end
 
 --- A checked, frozen state with an optional memory factory. Errors on a wrong field.
-function api.state(definition: any, memory: any?): State
+function api.state(definition: StateDefinition, memory: MemoryFactory?): State
 	if type(definition) ~= "table" then
 		error("SuperState.state: a state is a table.", 3)
 	end
 
+	-- The checks below catch what the types cannot: an unannotated setup, or a value cast past them.
+	const unchecked: any = definition
+
 	for field, expected in FIELDS do
-		const value = definition[field]
+		const value = unchecked[field]
 		const isWrongType = value ~= nil and type(value) ~= expected
 
 		if isWrongType then
@@ -99,26 +132,26 @@ function api.state(definition: any, memory: any?): State
 		end
 	end
 
-	if definition.initial ~= nil and type(definition.initial) ~= "string" then
+	if unchecked.initial ~= nil and type(unchecked.initial) ~= "string" then
 		error("SuperState.state: 'initial' must be a state's name.", 3)
 	end
 
-	if definition.duration ~= nil and not api.isValidDuration(definition.duration) then
+	if unchecked.duration ~= nil and not api.isValidDuration(unchecked.duration) then
 		error("SuperState.state: 'duration' must be seconds (0 or more) or { min, max }.", 3)
 	end
 
-	if definition.onTimeUp ~= nil and not isHandler(definition.onTimeUp) then
+	if unchecked.onTimeUp ~= nil and not isHandler(unchecked.onTimeUp) then
 		error("SuperState.state: 'onTimeUp' must be a state's name or a function.", 3)
 	end
 
-	if definition.identifier ~= nil or definition.memory ~= nil then
+	if unchecked.identifier ~= nil or unchecked.memory ~= nil then
 		error(
 			"SuperState.state: 'identifier' and 'memory' are set by SuperState. Use withMemory for a state's memory.",
 			3
 		)
 	end
 
-	for event, handler in definition.on or {} do
+	for event, handler in unchecked.on or {} do
 		const isEventName = type(event) == "string"
 
 		if not isEventName or not isHandler(handler) then
@@ -126,18 +159,18 @@ function api.state(definition: any, memory: any?): State
 		end
 	end
 
-	for name, child in definition.states or {} do
+	for name, child in unchecked.states or {} do
 		if type(name) ~= "string" or not api.isState(child) then
 			error("SuperState.state: 'states' maps names to states made with state.", 3)
 		end
 	end
 
-	const state = table.clone(definition)
+	const state = table.clone(unchecked)
 
 	state.identifier = Identifier.state
 	state.memory = memory
 
-	return table.freeze(state) :: any
+	return table.freeze(state)
 end
 
 const function index(
@@ -169,19 +202,19 @@ const function checkHandler(name: string, handler: any, stateOf: { [string]: Sta
 	end
 end
 
--- The methods of a tree. Internal fields: `stateOf` maps each name to its state, `pathOf` to its names from the outermost down.
+-- The methods of a tree, typed by `Types.Tree`.
 const TreeMethods = {}
 TreeMethods.__index = TreeMethods
 
-function TreeMethods.hasState(self: any, name: string): boolean
+function TreeMethods.hasState(self: BuiltTree, name: string): boolean
 	return self.stateOf[name] ~= nil
 end
 
-function TreeMethods.getPath(self: any, name: string): { string }?
+function TreeMethods.getPath(self: BuiltTree, name: string): { string }?
 	return self.pathOf[name]
 end
 
-function TreeMethods.getParent(self: any, name: string): string?
+function TreeMethods.getParent(self: BuiltTree, name: string): string?
 	const path = self.pathOf[name]
 
 	if not path then
@@ -191,7 +224,7 @@ function TreeMethods.getParent(self: any, name: string): string?
 	return if #path > 1 then path[#path - 1] else nil
 end
 
-function TreeMethods.isWithin(self: any, name: string, withinName: string): boolean
+function TreeMethods.isWithin(self: BuiltTree, name: string, withinName: string): boolean
 	const path = self.pathOf[name]
 
 	if not path then
@@ -204,12 +237,19 @@ end
 table.freeze(TreeMethods)
 
 --- A checked, indexed tree. Errors on a repeated name, a missing `initial` or a handler leading to an unknown state.
-function api.tree(definition: any): Tree
-	if type(definition) ~= "table" or type(definition.states) ~= "table" then
+function api.tree(definition: TreeDefinition): BuiltTree
+	if type(definition) ~= "table" then
 		error("SuperState.tree: a tree is { initial, states }.", 3)
 	end
 
-	for name, state in definition.states do
+	-- The checks below catch what the types cannot: an unannotated setup, or a value cast past them.
+	const unchecked: any = definition
+
+	if type(unchecked.states) ~= "table" then
+		error("SuperState.tree: a tree is { initial, states }.", 3)
+	end
+
+	for name, state in unchecked.states do
 		if type(name) ~= "string" or not api.isState(state) then
 			error("SuperState.tree: 'states' maps names to states made with state.", 3)
 		end
@@ -218,9 +258,9 @@ function api.tree(definition: any): Tree
 	const stateOf: { [string]: State } = {}
 	const pathOf: { [string]: { string } } = {}
 
-	index(definition.states, {}, stateOf, pathOf)
+	index(unchecked.states, {}, stateOf, pathOf)
 
-	if type(definition.initial) ~= "string" or not definition.states[definition.initial] then
+	if type(unchecked.initial) ~= "string" or not unchecked.states[unchecked.initial] then
 		error("SuperState.tree: 'initial' must be one of the outermost states.", 3)
 	end
 
@@ -263,16 +303,19 @@ function api.tree(definition: any): Tree
 end
 
 --- Where a state leads. `data` reaches every state entered.
-function api.goTo(target: any, data: any?): Types.GoTo<any>
+function api.goTo(target: string, data: any?): GoTo
 	if type(target) ~= "string" then
 		error("SuperState.goTo: the target is a state's name.", 3)
 	end
 
-	return table.freeze({
+	const goTo: GoTo = {
 		identifier = Identifier.goTo,
 		target = target,
 		data = data,
-	}) :: any
+	}
+
+	-- Frozen fields read as read-only to the new solver, which `GoTo` does not declare.
+	return table.freeze(goTo) :: any
 end
 
 return table.freeze(api)

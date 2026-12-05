@@ -22,7 +22,7 @@ export type Name = "idle" | "fighting" | "chasing" | "attacking" | "stunned"
 
 const ATTACK_RANGE = 6
 
-const S: SuperState.Setup<Context, Event, Name> = SuperState.setup()
+const S = SuperState.setup<<Context, Event, Name, Model, nil>>()
 
 const function distanceTo(context: Context): number
 	const target = context.target
@@ -118,7 +118,7 @@ const EnemyStates = require(ServerStorage.EnemyStates)
 
 const S = EnemyStates.S
 const random = Random.new(42)
-const machines: { [Model]: SuperState.Machine<EnemyStates.Context, EnemyStates.Event, EnemyStates.Name> } = {}
+const machines: { [Model]: SuperState.Machine<EnemyStates.Context, EnemyStates.Event, EnemyStates.Name, Model> } = {}
 
 const function spawnEnemy(model: Model)
 	machines[model] = S.new(EnemyStates.tree, {

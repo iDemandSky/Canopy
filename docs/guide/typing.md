@@ -6,8 +6,8 @@ outline: [2, 3]
 
 # Typing
 
-SuperState is built for the Luau analyzer. Annotate the result of [`setup`](/guide/setup#setup) with its types, and every
-state, tree and machine built from it is checked:
+SuperState is built for the Luau analyzer. Give [`setup`](/guide/setup#setup) its types, and every state, tree and machine
+built from it is checked:
 
 ::: code-group
 
@@ -18,7 +18,7 @@ type Context = { health: number }
 type Event = "knockedBack" | "landed"
 type Name = "free" | "knockedBack" | "flying" | "groundImpact"
 
-const S: SuperState.Setup<Context, Event, Name> = SuperState.setup()
+const S = SuperState.setup<<Context, Event, Name, nil, nil>>()
 ```
 
 :::
@@ -28,7 +28,10 @@ const S: SuperState.Setup<Context, Event, Name> = SuperState.setup()
 | `Context` | The data shared by the whole machine | The first argument of every state function, `S.new`, `machine:getContext()` |
 | `Event` | The names of the events the machine can be sent | `machine:send`, the keys of `on` |
 | `Name` | The names of the states | `initial`, handlers, `S.goTo`, `machine:goTo`, `machine:isIn`, tree methods |
-| `Record` | What a recorded state adds to the [history](/guide/history), optional | What `record` returns, `getRecords`, `endsWith` |
+| `Data` | What events and goTos carry, `nil` when they carry nothing | `machine:send`, `machine:goTo`, `S.goTo`, `run.data`, handler and memory factory arguments |
+| `Record` | What a recorded state adds to the [history](/guide/history), `nil` when nothing is recorded | What `record` returns, `getRecords`, `endsWith` |
+
+Give all five types. A type left out of `<< >>` is not checked.
 
 A state's memory takes its type from its [`withMemory`](/guide/setup#withmemory) factory, so `run.memory` is typed
 inside that state's own functions.
@@ -36,7 +39,7 @@ inside that state's own functions.
 ## What the analyzer reports
 
 - A misspelt state name in a handler, `onTimeUp`, `initial`, `S.goTo` or `machine:goTo`.
-- An unknown event in `machine:send`.
+- An unknown event in `machine:send`, and data of the wrong type sent with it.
 - A wrong field in the context or in a state's memory.
 - A `record` that returns something other than `Record`, and a sequence of the wrong type given to `endsWith`.
 - A table that was not built with `S.state` or `S.withMemory`, used as a state.
@@ -51,9 +54,9 @@ literal given to an optional field. The event is then never handled, so test tha
 ### Run <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau
-type Run<Memory> = {
-	name: string,
-	data: any,
+type Run<Name, Data, Memory> = {
+	name: Name,
+	data: Data?,
 	memory: Memory,
 	startedAt: number,
 	endsAt: number,
@@ -61,24 +64,39 @@ type Run<Memory> = {
 }
 ```
 
-One stay in a state, made when the state is entered.
+One stay in a state, as that state's own functions see it, made when the state is entered.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `name` | `string` | The state's name. |
-| `data` | `any` | The data of the `goTo` or event that entered the state. |
+| `name` | `Name` | The state's name. |
+| `data` | `Data?` | The data of the `goTo` or event that entered the state, `nil` when there was none. |
 | `memory` | `Memory` | The state's own data, from its [`withMemory`](/guide/setup#withmemory) factory, or `nil`. |
 | `startedAt` | `number` | When the state was entered. |
 | `endsAt` | `number` | When `onTimeUp` runs, or `math.huge` with no `duration`. `onStart` may change it. |
 | `isTimeUp` | `boolean` | Whether the time-up has run in this stay. |
 
+### RunInfo <Badge type="tip" text="Added in 0.1.0" />
+
+```luau
+type RunInfo<Name, Data> = {
+	name: Name,
+	data: Data?,
+	startedAt: number,
+	endsAt: number,
+	isTimeUp: boolean,
+}
+```
+
+The same stay as code outside the state sees it, from [`getRun`](/guide/machines#getrun) and the
+[hooks](/guide/machines#hooks). A state's memory is its own, so it is left out.
+
 ### GoTo <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau
-type GoTo<Name> = {
+type GoTo<Name, Data> = {
 	identifier: GoToIdentifier,
 	target: Name,
-	data: any,
+	data: Data?,
 }
 ```
 
@@ -95,7 +113,7 @@ Seconds, or `{ min, max }` rolled on each entry.
 ### Handler <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau
-type Handler<Context, Name, Memory> = Name | (context: Context, run: Run<Memory>, data: any) -> GoTo<Name>?
+type Handler<Context, Name, Data, Memory> = Name | (context: Context, run: Run<Name, Data, Memory>, data: Data?) -> GoTo<Name, Data>?
 ```
 
 A state's name, or a function that returns a [`GoTo`](#goto), or `nil` to let the outer states handle it. See
@@ -104,12 +122,14 @@ A state's name, or a function that returns a [`GoTo`](#goto), or `nil` to let th
 ### State <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau
-type State<Context, Event, Name>
+type State<Context, Event, Name, Data, Record = nil> = {
+	identifier: StateIdentifier,
+}
 ```
 
-A checked state, made with [`S.state`](/guide/setup#state) or [`S.withMemory`](/guide/setup#withmemory). It has the
-fields of its [definition](/guide/states#state-definition), its memory factory, and an `identifier` that only
-SuperState sets, so a hand-written table does not type-check as one.
+A checked state, made with [`S.state`](/guide/setup#state) or [`S.withMemory`](/guide/setup#withmemory). Only
+SuperState reads its fields, so its type shows only the `identifier` that SuperState sets. A hand-written table has no
+identifier, so it does not type-check as a state.
 
 ### Other types
 

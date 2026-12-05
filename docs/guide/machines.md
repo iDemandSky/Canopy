@@ -50,7 +50,7 @@ leaves the machine where it is, with one warning per tree and name.
 ```luau
 machine:send(
 	event: Event, -- The event's name
-	data: any?, -- Passed to a handler function, and to the states entered
+	data: Data?, -- Passed to a handler function, and to the states entered
 	at: number? -- The time of the event; the last process time by default
 ): boolean
 ```
@@ -86,7 +86,7 @@ Returns whether the machine moved. A machine that is moving or stopped returns `
 ```luau
 machine:goTo(
 	target: Name, -- The state to move to
-	data: any?, -- Reaches every state entered, as run.data
+	data: Data?, -- Reaches every state entered, as run.data
 	at: number? -- The time of the move; the last process time by default
 ): boolean
 ```
@@ -137,10 +137,11 @@ Returns the innermost state the machine is in, or `nil` once it has stopped.
 ### getRun <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau
-machine:getRun(name: Name): Run<any>?
+machine:getRun(name: Name): RunInfo<Name, Data>?
 ```
 
-Returns the [run](/guide/typing#run) of `name` while the machine is in it, or `nil`.
+Returns the [run](/guide/typing#runinfo) of `name` while the machine is in it, or `nil`. A state's memory is its own,
+so it is not included.
 
 ### isStopped <Badge type="tip" text="Added in 0.1.0" />
 
@@ -161,7 +162,7 @@ Returns the context the machine was made with.
 ### getTree <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau
-machine:getTree(): Tree<Context, Event, Name, Record>
+machine:getTree(): Tree<Context, Event, Name, Data, Record>
 ```
 
 Returns the [tree](/guide/trees) the machine was made from.
@@ -179,9 +180,9 @@ Returns the [history](/guide/history) given in its options, or `nil`.
 ### MachineOptions <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau
-type MachineOptions<Context, Name, Record = nil> = {
+type MachineOptions<Context, Name, Data, Record = nil> = {
 	at: number?,
-	hooks: Hooks<Context, Name>?,
+	hooks: Hooks<Context, Name, Data>?,
 	random: Random?,
 	maxMoves: number?,
 	history: History<Name, Record>?,
@@ -199,9 +200,9 @@ type MachineOptions<Context, Name, Record = nil> = {
 ### Hooks <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau
-type Hooks<Context, Name> = {
-	onEnter: ((context: Context, name: Name, run: Run<any>) -> ())?,
-	onExit: ((context: Context, name: Name, run: Run<any>) -> ())?,
+type Hooks<Context, Name, Data> = {
+	onEnter: ((context: Context, name: Name, run: RunInfo<Name, Data>) -> ())?,
+	onExit: ((context: Context, name: Name, run: RunInfo<Name, Data>) -> ())?,
 	onChanged: ((context: Context, path: { Name }, previousPath: { Name }, at: number) -> ())?,
 }
 ```

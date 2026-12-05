@@ -96,7 +96,7 @@ Returns whether `value` was made by `history`.
 ### isValidDuration <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau
-SuperState.isValidDuration(duration: any): boolean
+SuperState.isValidDuration(duration: Duration): boolean
 ```
 
 Returns whether `duration` is seconds (0 or more), or `{ min, max }` with `0 <= min <= max`. Use it to check a duration
