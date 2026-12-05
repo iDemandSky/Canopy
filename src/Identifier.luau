@@ -6,6 +6,7 @@ export type MachineIdentifier = { _kind: "Machine" }
 export type HistoryIdentifier = { _kind: "History" }
 export type GroupIdentifier = { _kind: "Group" }
 export type StayIdentifier = { _kind: "Stay" }
+export type ParallelIdentifier = { _kind: "Parallel" }
 
 const state: StateIdentifier = table.freeze({
 	_kind = "State",
@@ -35,8 +36,13 @@ const stay: StayIdentifier = table.freeze({
 	_kind = "Stay",
 }) :: any
 
+const parallel: ParallelIdentifier = table.freeze({
+	_kind = "Parallel",
+}) :: any
+
 return table.freeze({
 	stay = stay,
+	parallel = parallel,
 
 	group = group,
 

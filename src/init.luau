@@ -1,6 +1,7 @@
 const Group = require("@self/Group")
 const History = require("@self/History")
 const Machine = require("@self/Machine")
+const Parallel = require("@self/Parallel")
 const Tree = require("@self/Tree")
 const Types = require("@self/Types")
 
@@ -27,6 +28,7 @@ export type Machine<Context, Event, Name, Data, Record = nil> = Types.Machine<Co
 export type MemoryBuilder<Context, Event, Name, Data, Memory, Record = nil> = Types.MemoryBuilder<Context, Event, Name, Data, Memory, Record>
 export type Setup<Context, Event, Name, Data, Record = nil> = Types.Setup<Context, Event, Name, Data, Record>
 export type Group<Context, Event, Name, Data, Record = nil> = Types.Group<Context, Event, Name, Data, Record>
+export type Parallel<Context, Event, Name, Data, Record = nil> = Types.Parallel<Context, Event, Name, Data, Record>
 export type SetupOptions<Event> = Types.SetupOptions<Event>
 export type SendOptions = Types.SendOptions
 
@@ -75,6 +77,13 @@ const function makeBuilders(checks: Tree.Checks?)
 		end,
 		group = function()
 			return Group.new()
+		end,
+		parallel = function(
+			regions: { [string]: Types.Tree<any, any, any, any, any> },
+			context: any,
+			options: Types.MachineOptions<any, any, any, any, any>?
+		)
+			return Parallel.new(regions, context, options)
 		end,
 		history = function(options: Types.HistoryOptions<any, any>?)
 			return History.new(options)
@@ -141,6 +150,7 @@ return table.freeze({
 	isMachine = Machine.isMachine,
 	isHistory = History.isHistory,
 	isGroup = Group.isGroup,
+	isParallel = Parallel.isParallel,
 
 	isValidDuration = Tree.isValidDuration,
 })

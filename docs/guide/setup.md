@@ -81,6 +81,7 @@ type Setup<Context, Event, Name, Data, Record = nil> = {
 	new: (tree: Tree<Context, Event, Name, Data, Record>, context: Context, options: MachineOptions<Context, Event, Name, Data, Record>?) -> Machine<Context, Event, Name, Data, Record>,
 	restore: (tree: Tree<Context, Event, Name, Data, Record>, context: Context, snapshot: Snapshot<Name, Data>, options: MachineOptions<Context, Event, Name, Data, Record>?) -> Machine<Context, Event, Name, Data, Record>,
 	group: () -> Group<Context, Event, Name, Data, Record>,
+	parallel: (regions: { [string]: Tree<Context, Event, Name, Data, Record> }, context: Context, options: MachineOptions<Context, Event, Name, Data, Record>?) -> Parallel<Context, Event, Name, Data, Record>,
 	history: (options: HistoryOptions<Name, Record>?) -> History<Name, Record>,
 }
 ```
@@ -91,8 +92,8 @@ type Setup<Context, Event, Name, Data, Record = nil> = {
 - `Data` — what events and goTos carry, such as a skill's name or a target. `nil` when they carry nothing.
 - `Record` — what a recorded state adds to the [history](/guide/history). `nil` when nothing is recorded.
 
-[`history`](/guide/history#history) is listed on the History page, and [`group`](/guide/groups#group) on the Groups
-page.
+[`history`](/guide/history#history) is listed on the History page, [`group`](/guide/groups#group) on the Groups
+page, and [`parallel`](/guide/parallel#parallel) on the Parallel regions page.
 
 
 ## state <Badge type="tip" text="Added in 0.1.0" />

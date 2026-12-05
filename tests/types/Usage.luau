@@ -105,6 +105,17 @@ machine:send(
 )
 const _isBuffered: boolean = machine:isBuffered("moveStarted")
 machine:clearBuffer()
+
+const both = S.parallel(
+	{
+		body = tree,
+	},
+	{
+		health = 100,
+	}
+)
+const _isFree: boolean = both:isIn("free")
+const _region: SuperState.Machine<Context, Event, Name, Model, nil>? = both:getRegion("body")
 machine:goTo("free")
 
 const leaf: Name? = machine:getLeaf()

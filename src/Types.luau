@@ -282,6 +282,42 @@ export type Group<Context, Event, Name, Data, Record = nil> = {
 	getMachines: (self: Group<Context, Event, Name, Data, Record>) -> { Machine<Context, Event, Name, Data, Record> },
 }
 
+--- Machines that run side by side on one context, one per region, made by `parallel`.
+export type Parallel<Context, Event, Name, Data, Record = nil> = {
+	identifier: Identifier.ParallelIdentifier,
+	--- Processes every region. Returns whether any moved.
+	process: (self: Parallel<Context, Event, Name, Data, Record>, now: number) -> boolean,
+	--- Sends the event to every region. Returns whether any moved.
+	send: (
+		self: Parallel<Context, Event, Name, Data, Record>,
+		event: Event,
+		data: Data?,
+		at: number?,
+		options: SendOptions?
+	) -> boolean,
+	--- Moves the region that holds `target`.
+	goTo: (self: Parallel<Context, Event, Name, Data, Record>, target: Name, data: Data?, at: number?) -> boolean,
+	--- Whether any region has a handler for `event`, as `Machine.canSend` reads it.
+	canSend: (self: Parallel<Context, Event, Name, Data, Record>, event: Event, data: Data?, at: number?) -> boolean,
+	isIn: (self: Parallel<Context, Event, Name, Data, Record>, name: Name) -> boolean,
+	--- Whether a state on the active path of any region has `tag`.
+	hasTag: (self: Parallel<Context, Event, Name, Data, Record>, tag: string) -> boolean,
+	getTags: (self: Parallel<Context, Event, Name, Data, Record>) -> { string },
+	pause: (self: Parallel<Context, Event, Name, Data, Record>, at: number?) -> (),
+	resume: (self: Parallel<Context, Event, Name, Data, Record>, at: number?) -> (),
+	setTimeScale: (self: Parallel<Context, Event, Name, Data, Record>, scale: number, at: number?) -> (),
+	stop: (self: Parallel<Context, Event, Name, Data, Record>) -> (),
+	--- Whether every region has stopped.
+	isStopped: (self: Parallel<Context, Event, Name, Data, Record>) -> boolean,
+	--- The machine of the region named `regionName`, `nil` for a name it does not have.
+	getRegion: (self: Parallel<Context, Event, Name, Data, Record>, regionName: string) -> Machine<Context, Event, Name, Data, Record>?,
+	--- The names of the regions, sorted, in a new list.
+	getRegionNames: (self: Parallel<Context, Event, Name, Data, Record>) -> { string },
+	--- A snapshot of each region, by its name.
+	getSnapshot: (self: Parallel<Context, Event, Name, Data, Record>) -> { [string]: Snapshot<Name, Data> },
+	getContext: (self: Parallel<Context, Event, Name, Data, Record>) -> Context,
+}
+
 --- A state builder whose memory type is set, made by `withMemory`.
 export type MemoryBuilder<Context, Event, Name, Data, Memory, Record = nil> = {
 	state: (self: MemoryBuilder<Context, Event, Name, Data, Memory, Record>, definition: StateDefinition<Context, Event, Name, Data, Memory, Record>) -> State<Context, Event, Name, Data, Record>,
@@ -330,6 +366,12 @@ export type Setup<Context, Event, Name, Data, Record = nil> = {
 	) -> Machine<Context, Event, Name, Data, Record>,
 	--- An empty group, which processes many machines in one call.
 	group: () -> Group<Context, Event, Name, Data, Record>,
+	--- One machine per region, each from its own tree, all on `context`. A state's name must be used once across the regions.
+	parallel: (
+		regions: { [string]: Tree<Context, Event, Name, Data, Record> },
+		context: Context,
+		options: MachineOptions<Context, Event, Name, Data, Record>?
+	) -> Parallel<Context, Event, Name, Data, Record>,
 	--- A history to give to `new`, keeping the last `limit` entries (16 by default).
 
 	history: (options: HistoryOptions<Name, Record>?) -> History<Name, Record>,
