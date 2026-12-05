@@ -91,7 +91,7 @@ describe(
 				expect(#entries).toBe(1)
 				expect(entries[1].name).toBe("usingSkill")
 				expect(entries[1].record).toBe("slash")
-						expect(entries[1].enteredAt).toBe(1)
+				expect(entries[1].enteredAt).toBe(1)
 				expect(entries[1].leftAt).toBe(1.5)
 			end
 		)
