@@ -10,7 +10,7 @@ state is called a **superstate**. `knockedBack` can be the superstate of `flying
 `flying` does not handle, such as being knocked back again, is handled once by `knockedBack` for all of its children.
 
 ::: warning In development
-Canopy is in early development and has not been published yet. Its API may still change.
+Canopy is in early development. Its API may still change.
 :::
 
 ## How it works
