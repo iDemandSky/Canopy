@@ -5,7 +5,7 @@ const Canopy = require("../../../src")
 type Name = "a" | "b"
 type Info = { walkSpeed: number }
 
-const S = Canopy.setup<<{}, "go", Name, nil, nil, Info>>()
+const S = Canopy.setup<<{ }, "go", Name, nil, nil, Info>>()
 
 const wrongInfo = S.state({
 	info = { -- EXPECT info is checked against Info

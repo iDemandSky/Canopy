@@ -118,9 +118,7 @@ end
 const unchecked = makeBuilders(nil)
 
 --- The builders for one kind of machine. Give its types when calling it: `setup<<Context, Event, Name, Data, Record, Info>>()`, with `nil` for `Data` or `Record` when unused. `Info` may be left out when no state has `info`. Give `options.events` to have every `on` key checked when the state is built, and `options.tags` to have every tag checked.
-const function setup<Context, Event, Name, Data, Record, Info>(
-	options: SetupOptions<Event>?
-): Setup<Context, Event, Name, Data, Record, Info>
+const function setup<Context, Event, Name, Data, Record, Info>(options: SetupOptions<Event>?): Setup<Context, Event, Name, Data, Record, Info>
 	if options == nil then
 		return unchecked :: any
 	end
