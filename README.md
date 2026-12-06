@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/public/logo-dark.svg">
-    <img src="docs/public/logo-light.svg" alt="Canopy" width="128">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/iDemandSky/Canopy/v0.2.1/docs/public/logo-dark.svg">
+    <img src="https://raw.githubusercontent.com/iDemandSky/Canopy/v0.2.1/docs/public/logo-light.svg" alt="Canopy" width="128">
   </picture>
 </p>
 
@@ -52,7 +52,7 @@ pesde add idemandsky/canopy
 ```toml
 # wally.toml
 [dependencies]
-Canopy = "idemandsky/canopy@0.2.0"
+Canopy = "idemandsky/canopy@0.2.1"
 ```
 
 ## Example
