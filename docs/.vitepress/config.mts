@@ -18,7 +18,8 @@ export default defineConfig({
         text: 'Introduction',
         items: [
           { text: 'About', link: '/introduction/about' },
-          { text: 'Why SuperState', link: '/introduction/why' }
+          { text: 'Why SuperState', link: '/introduction/why' },
+          { text: 'Performance', link: '/introduction/performance' }
         ]
       },
       {
@@ -32,7 +33,6 @@ export default defineConfig({
           { text: 'History', link: '/guide/history' },
           { text: 'Groups', link: '/guide/groups' },
           { text: 'Parallel regions', link: '/guide/parallel' },
-          { text: 'Performance', link: '/guide/performance' },
           { text: 'Typing', link: '/guide/typing' }
         ]
       },

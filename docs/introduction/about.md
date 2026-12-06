@@ -57,7 +57,7 @@ Measured in Roblox Studio over 1000 machines, as the fastest round of each bench
 | One new machine with two flat states | about 1.3 KB |
 
 A machine keeps the time its next duration ends, so a machine that is waiting costs one comparison per `process`. A
-group goes further and only runs the machines that have something to do. See [Performance](/guide/performance) for every
+group goes further and only runs the machines that have something to do. See [Performance](/introduction/performance) for every
 measurement and how to run them yourself.
 
 Continue with the [Getting started](/guide/getting-started) guide, or read [Why SuperState](/introduction/why) for the
