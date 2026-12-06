@@ -5,8 +5,10 @@ export default defineConfig({
   title: "Canopy",
   description: "A hierarchical state machine for Roblox (Luau).",
   base: '/Canopy/',
+  head: [['link', { rel: 'icon', type: 'image/svg+xml', href: '/Canopy/logo-light.svg' }]],
   themeConfig: {
     // https://vitepress.dev/reference/default-theme-config
+    logo: { light: '/logo-light.svg', dark: '/logo-dark.svg' },
     nav: [
       { text: 'Home', link: '/' },
       { text: 'About', link: '/introduction/about' },

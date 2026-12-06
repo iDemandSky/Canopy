@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/public/logo-dark.svg">
+    <img src="docs/public/logo-light.svg" alt="Canopy" width="128">
+  </picture>
+</p>
+
 # Canopy
 
 A hierarchical state machine for Roblox. Nested states, timed states, and events that pass outwards from the innermost
