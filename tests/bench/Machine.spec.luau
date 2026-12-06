@@ -91,6 +91,16 @@ describe(
 						timed[index]:process(round)
 					end
 				)
+
+				const cued = Bench.machines(trees.cued)
+
+				Bench.measure(
+					"process",
+					"time up and move, with a timeline cue",
+					function(index, round)
+						cued[index]:process(round)
+					end
+				)
 			end
 		)
 
@@ -130,6 +140,57 @@ describe(
 					"move into memory",
 					function(index, round)
 						remembering[index]:send("toggle", nil, round)
+					end
+				)
+
+				const guarded = Bench.machines(trees.guarded)
+
+				Bench.measure(
+					"send",
+					"move through canEnter",
+					function(index, round)
+						guarded[index]:send("toggle", nil, round)
+					end
+				)
+
+				const buffering = Bench.machines(trees.flat)
+				const options = {
+					buffer = 1e9,
+				}
+
+				Bench.measure(
+					"send",
+					"ignored, kept in the buffer",
+					function(index, round)
+						buffering[index]:send("unknown", nil, round, options)
+					end
+				)
+
+				Bench.measure(
+					"process",
+					"one event kept",
+					function(index, round)
+						buffering[index]:process(round)
+					end
+				)
+
+				const both = table.create(Bench.COUNT)
+
+				for index = 1, Bench.COUNT do
+					both[index] = Bench.S.parallel(
+						{
+							first = trees.flat,
+							second = trees.nested,
+						},
+						{}
+					)
+				end
+
+				Bench.measure(
+					"send",
+					"parallel, two regions, both move",
+					function(index, round)
+						both[index]:send("toggle", nil, round)
 					end
 				)
 			end
@@ -213,6 +274,16 @@ describe(
 					"getRun",
 					function(index)
 						nested[index]:getRun("inner")
+					end
+				)
+
+				const tagged = Bench.machines(trees.tagged)
+
+				Bench.measure(
+					"query",
+					"hasTag",
+					function(index)
+						tagged[index]:hasTag("canMove")
 					end
 				)
 			end

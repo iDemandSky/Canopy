@@ -139,6 +139,69 @@ const recorded = S.tree({
 	},
 })
 
+-- Two states that each check `canEnter`, for the cost of an entry condition on a move.
+const guarded = S.tree({
+	initial = "a",
+	states = {
+		a = S.state({
+			canEnter = function()
+				return true
+			end,
+			on = {
+				toggle = "b",
+			},
+		}),
+		b = S.state({
+			canEnter = function()
+				return true
+			end,
+			on = {
+				toggle = "a",
+			},
+		}),
+	},
+})
+
+-- Timed states with a cue halfway, so each time-up also runs a cue.
+const cued = S.tree({
+	initial = "a",
+	states = {
+		a = S.state({
+			duration = 1,
+			onTimeUp = "b",
+			timeline = {
+				[0.5] = function() end,
+			},
+		}),
+		b = S.state({
+			duration = 1,
+			onTimeUp = "a",
+			timeline = {
+				[0.5] = function() end,
+			},
+		}),
+	},
+})
+
+-- Three levels deep, with a tag on the outermost state.
+const tagged = S.tree({
+	initial = "outer",
+	states = {
+		outer = S.state({
+			initial = "middle",
+			tags = { "canMove" },
+			states = {
+				middle = S.state({
+					initial = "inner",
+					states = {
+						inner = S.state({}),
+					},
+				}),
+			},
+		}),
+	},
+})
+
 const function machines(tree: any, options: ((index: number) -> any)?): { any }
 	local made = table.create(COUNT)
 
@@ -194,6 +257,9 @@ return table.freeze({
 		nested = nested,
 		remembering = remembering,
 		recorded = recorded,
+		guarded = guarded,
+		cued = cued,
+		tagged = tagged,
 	}),
 	machines = machines,
 	measure = measure,
