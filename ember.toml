@@ -27,3 +27,7 @@ luau-lsp = "ember:johnnymorganz/luau-lsp@1.70.1"
 
 [dev-dependencies]
 ui-labs = { name = "pepeeltoro41/ui-labs", version = "^", index = "Wally" }
+
+[mirrors]
+wally = true
+pesde = true
