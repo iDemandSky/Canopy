@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 
 const BENCH_DIR = dirname(fileURLToPath(import.meta.url));
 const ROOT = dirname(BENCH_DIR);
-const PLACE = ".lest/superstate-bench.rbxlx";
+const PLACE = ".lest/canopy-bench.rbxlx";
 const SUITES = ["bench", "memory"];
 const IS_WINDOWS = process.platform === "win32";
 
@@ -291,7 +291,7 @@ function list() {
     }
     for (const name of names) {
         const recording = load(name);
-        console.log(`${name}: superstate ${recording.version ?? "unversioned"}, recorded ${recording.recordedAt} at ${recording.commit ?? "no commit"}`);
+        console.log(`${name}: canopy ${recording.version ?? "unversioned"}, recorded ${recording.recordedAt} at ${recording.commit ?? "no commit"}`);
     }
 }
 

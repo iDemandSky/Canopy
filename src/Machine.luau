@@ -7,6 +7,9 @@ type Run = Types.Run<string, any, any>
 type GoTo = Types.GoTo<string, any>
 type State = Tree.BuiltState
 
+-- The next cue of a run's timeline: its place in the state's `cues`, and when it runs.
+type NextCue = { index: number, at: number }
+
 const DEFAULT_MAX_MOVES = 16
 
 -- The hooks of a machine made without any, shared so each machine does not make its own empty table.
@@ -21,7 +24,16 @@ const Machine = {}
 Machine.__index = Machine
 
 -- A `send` or `goTo` called while the machine moves, run once it has finished.
-type Queued = { event: any?, target: string?, data: any, at: number }
+type Queued = {
+	event: any?,
+	target: string?,
+	data: any,
+	at: number,
+	buffer: number?,
+}
+
+-- An event no state took, sent with a `buffer`, tried again until `expiresAt`.
+type Buffered = { event: any, data: any, expiresAt: number }
 
 type Fields = {
 	identifier: Identifier.MachineIdentifier,
@@ -60,6 +72,10 @@ type Fields = {
 	trace: { TraceEntry }?,
 	-- The group that processes this machine, told each time `nextEndsAt` or `isPolling` is read again.
 	group: any?,
+	-- The next cue of each run whose state has a timeline with cues left. Made by the first state entered with one.
+	cueOf: { [Run]: NextCue }?,
+	-- The events kept to try again, oldest first. Made by the first event kept.
+	buffer: { Buffered }?,
 }
 
 type TraceEntry = Types.TraceEntry<any, string, any>
@@ -84,7 +100,7 @@ const function warnUnknown(self: Self, target: string)
 
 	if not warned[target] then
 		warned[target] = true
-		report(`SuperState: '{target}' is not in the tree, so the machine stays where it is.`)
+		report(`Canopy: '{target}' is not in the tree, so the machine stays where it is.`)
 	end
 end
 
@@ -113,7 +129,36 @@ const function checkEvent(self: Self, event: any)
 
 	if not warned[event] then
 		warned[event] = true
-		report(`SuperState: '{tostring(event)}' is not one of the events given to setup.`)
+		report(`Canopy: '{tostring(event)}' is not one of the events given to setup.`)
+	end
+end
+
+-- Tags outside the setup's `tags` already warned about, per tree.
+const warnedTagOf: { [any]: { [string]: boolean } } = setmetatable(
+	{},
+	{
+		__mode = "k",
+	}
+) :: any
+
+-- Warns once per tree about a tag the setup's `tags` do not list, which is likely misspelt.
+const function checkTag(self: Self, tag: string)
+	const tags = self.tree.tags
+
+	if not tags or tags[tag] then
+		return
+	end
+
+	local warned = warnedTagOf[self.tree]
+
+	if not warned then
+		warned = {}
+		warnedTagOf[self.tree] = warned
+	end
+
+	if not warned[tag] then
+		warned[tag] = true
+		report(`Canopy: '{tostring(tag)}' is not one of the tags given to setup.`)
 	end
 end
 
@@ -137,6 +182,18 @@ const function enter(self: Self, name: string, data: any, at: number)
 
 	table.insert(self.path, name)
 	table.insert(self.runs, run)
+
+	const cues = state.cues
+
+	if cues then
+		const cueOf = self.cueOf or {}
+
+		self.cueOf = cueOf
+		cueOf[run] = {
+			index = 1,
+			at = at + cues[1].at / (self.timeScale or 1),
+		}
+	end
 
 	if state.record and self.history then
 		const entry: Types.HistoryEntry<any, any> = {
@@ -171,6 +228,10 @@ const function exitLast(self: Self, at: number)
 	if entryOf and entry then
 		entry.leftAt = at
 		entryOf[run] = nil
+	end
+
+	if state.cues and self.cueOf then
+		self.cueOf[run] = nil
 	end
 
 	if state.cooldown then
@@ -240,13 +301,7 @@ const function childToEnter(self: Self, name: string): string?
 end
 
 -- Whether `name` cannot be entered at `at` because of its cooldown. A state the machine is in would be left and entered again, which its cooldown refuses.
-const function isCoolingDown(self: Self, name: string, at: number): boolean
-	const cooldown = self.tree.stateOf[name].cooldown
-
-	if not cooldown then
-		return false
-	end
-
+const function isCoolingDown(self: Self, cooldown: number, name: string, at: number): boolean
 	if table.find(self.path, name) then
 		return cooldown > 0
 	end
@@ -257,10 +312,24 @@ const function isCoolingDown(self: Self, name: string, at: number): boolean
 	return endsAt ~= nil and at < endsAt
 end
 
--- Whether a move to `target` would enter a state that is cooling down. Only called for a tree with cooldowns.
-const function isRefused(self: Self, target: string, targetPath: { string }, shared: number, at: number): boolean
+-- Whether `name` cannot be entered with `data` at `at`: it is cooling down, or its `canEnter` says no.
+const function isBlocked(self: Self, name: string, data: any, at: number): boolean
+	const state: State = self.tree.stateOf[name]
+	const cooldown = state.cooldown
+
+	if cooldown and isCoolingDown(self, cooldown, name, at) then
+		return true
+	end
+
+	const canEnter = state.canEnter
+
+	return canEnter ~= nil and not canEnter(self.context, data)
+end
+
+-- Whether a move to `target` would enter a state that is blocked. Only called for a tree with entry checks.
+const function isRefused(self: Self, target: string, targetPath: { string }, shared: number, data: any, at: number): boolean
 	for index = shared + 1, #targetPath do
-		if isCoolingDown(self, targetPath[index], at) then
+		if isBlocked(self, targetPath[index], data, at) then
 			return true
 		end
 	end
@@ -268,7 +337,7 @@ const function isRefused(self: Self, target: string, targetPath: { string }, sha
 	local child = childToEnter(self, target)
 
 	while child do
-		if isCoolingDown(self, child, at) then
+		if isBlocked(self, child, data, at) then
 			return true
 		end
 
@@ -278,7 +347,7 @@ const function isRefused(self: Self, target: string, targetPath: { string }, sha
 	return false
 end
 
--- Leaves the states below the shared part of both paths, then enters down to the target and its initial or remembered children. Returns whether it moved, and whether a cooldown refused the move.
+-- Leaves the states below the shared part of both paths, then enters down to the target and its initial or remembered children. Returns whether it moved, and whether a cooldown or `canEnter` refused the move.
 const function transition(self: Self, target: string, data: any, at: number): (boolean, boolean)
 	const targetPath: { string }? = self.tree.pathOf[target]
 
@@ -290,7 +359,7 @@ const function transition(self: Self, target: string, data: any, at: number): (b
 
 	const shared = countShared(self, targetPath)
 
-	if self.tree.hasCooldowns and isRefused(self, target, targetPath, shared, at) then
+	if self.tree.hasEntryChecks and isRefused(self, target, targetPath, shared, data, at) then
 		return false, true
 	end
 
@@ -322,7 +391,7 @@ const function transition(self: Self, target: string, data: any, at: number): (b
 	return true, false
 end
 
--- Runs one handler. Returns whether it moved the machine, and whether it handled the event (a function returning `nil`, or a move a cooldown refuses, passes it on).
+-- Runs one handler. Returns whether it moved the machine, and whether it handled the event (a function returning `nil`, or a move a cooldown or `canEnter` refuses, passes it on).
 const function handle(self: Self, handler: any, run: Run, data: any, at: number): (boolean, boolean)
 	self.isStale = true
 
@@ -339,8 +408,12 @@ const function handle(self: Self, handler: any, run: Run, data: any, at: number)
 		return false, false
 	end
 
+	if Tree.isStay(goTo) then
+		return false, true
+	end
+
 	if not Tree.isGoTo(goTo) then
-		report(`SuperState: a handler of '{run.name}' returned something that is not a goTo.`)
+		report(`Canopy: a handler of '{run.name}' returned something that is not a goTo or stay.`)
 
 		return false, false
 	end
@@ -403,6 +476,32 @@ const function note(self: Self, entry: TraceEntry)
 	end
 end
 
+-- Keeps `event` to try again until `expiresAt`. An earlier copy of it takes the new data and expiry, and keeps its place.
+const function keep(self: Self, event: any, data: any, expiresAt: number)
+	const kept = self.buffer or {}
+
+	self.buffer = kept
+
+	for _, entry in kept do
+		if entry.event == event then
+			entry.data = data
+			entry.expiresAt = expiresAt
+
+			return
+		end
+	end
+
+	table.insert(
+		kept,
+		{
+			event = event,
+			data = data,
+			expiresAt = expiresAt,
+		}
+	)
+	self.isStale = true
+end
+
 const function pickEvent(state: State, event: any): any
 	const on = state.on
 
@@ -413,8 +512,12 @@ const function pickTimeUp(state: State, _: any): any
 	return state.onTimeUp
 end
 
-const function sendEvent(self: Self, event: any, data: any, at: number): boolean
+const function sendEvent(self: Self, event: any, data: any, at: number, keepFor: number?): boolean
 	const hasMoved, handledBy = dispatch(self, pickEvent, event, data, at, #self.path)
+
+	if handledBy == nil and keepFor and keepFor > 0 then
+		keep(self, event, data, at + keepFor)
+	end
 
 	if handledBy == nil then
 		checkEvent(self, event)
@@ -453,7 +556,7 @@ const function flush(self: Self)
 		self.isBusy = true
 
 		if queued.event ~= nil then
-			sendEvent(self, queued.event, queued.data, queued.at)
+			sendEvent(self, queued.event, queued.data, queued.at, queued.buffer)
 		else
 			transition(self, queued.target :: string, queued.data, queued.at)
 		end
@@ -462,8 +565,121 @@ const function flush(self: Self)
 	end
 end
 
--- One step of `process`: the first time up, then the first `onProcess` that returns a `goTo`, outermost first.
+-- Tries the kept events again at `at`, oldest first, dropping those that expired. One that a state takes leaves the buffer, and is traced then; one that is passed on again is not traced.
+const function retryBuffer(self: Self, at: number)
+	const kept = self.buffer
+
+	if not kept or #kept == 0 then
+		return
+	end
+
+	local index = 1
+
+	while index <= #kept and not self.hasStopped do
+		const entry = kept[index]
+
+		if at > entry.expiresAt then
+			table.remove(kept, index)
+			self.isStale = true
+
+			continue
+		end
+
+		self.isBusy = true
+
+		const hasMoved, handledBy = dispatch(self, pickEvent, entry.event, entry.data, at, #self.path)
+
+		self.isBusy = false
+
+		if handledBy == nil then
+			index = (table.find(kept, entry) or index - 1) + 1
+
+			continue
+		end
+
+		const position = table.find(kept, entry)
+
+		if position then
+			table.remove(kept, position)
+		end
+
+		self.isStale = true
+
+		if isTracing(self) then
+			note(
+				self,
+				{
+					event = entry.event,
+					isTimeUp = false,
+					data = entry.data,
+					at = at,
+					handledBy = handledBy,
+					hasMoved = hasMoved,
+				}
+			)
+		end
+
+		flush(self)
+		index = 1
+	end
+end
+
+-- Runs the cues due by `limit`, each state's in order of time, outermost state first. A `send` or `goTo` from a cue waits until `step` returns, as from any state function, so every cue due runs first.
+const function runCues(self: Self, limit: number)
+	const cueOf = self.cueOf
+
+	if not cueOf or next(cueOf) == nil then
+		return
+	end
+
+	for _, run in self.runs do
+		const nextCue = cueOf[run]
+
+		if not nextCue then
+			continue
+		end
+
+		const cues = self.tree.stateOf[run.name].cues :: { Tree.Cue }
+
+		while nextCue.at <= limit and cueOf[run] == nextCue do
+			const cue = cues[nextCue.index]
+			const following = cues[nextCue.index + 1]
+
+			self.isStale = true
+
+			if following then
+				nextCue.index += 1
+				nextCue.at += (following.at - cue.at) / (self.timeScale or 1)
+			else
+				cueOf[run] = nil
+			end
+
+			cue.run(self.context, run)
+		end
+	end
+end
+
+-- The earliest `endsAt` of the runs whose time is not up, `math.huge` for none.
+const function firstEnd(self: Self): number
+	local first = math.huge
+
+	for _, run in self.runs do
+		const isWaiting = not run.isTimeUp and run.endsAt < first
+
+		if isWaiting then
+			first = run.endsAt
+		end
+	end
+
+	return first
+end
+
+-- One step of `process`: the cues due, the first time up, then the first `onProcess` that returns a `goTo`, outermost first.
 const function step(self: Self, now: number): boolean
+	if self.cueOf then
+		runCues(self, math.min(now, firstEnd(self)))
+	end
+
 	for index, run in self.runs do
 		const hasEnded = not run.isTimeUp and now >= run.endsAt
 
@@ -493,6 +709,10 @@ const function step(self: Self, now: number): boolean
 		end
 	end
 
+	if self.cueOf then
+		runCues(self, now)
+	end
+
 	for _, run in self.runs do
 		const state: State = self.tree.stateOf[run.name]
 
@@ -506,8 +726,12 @@ const function step(self: Self, now: number): boolean
 			continue
 		end
 
+		if Tree.isStay(goTo) then
+			continue
+		end
+
 		if not Tree.isGoTo(goTo) then
-			report(`SuperState: '{run.name}' returned something that is not a goTo from onProcess.`)
+			report(`Canopy: '{run.name}' returned something that is not a goTo or stay from onProcess.`)
 
 			continue
 		end
@@ -537,6 +761,22 @@ const function refresh(self: Self)
 				isPolling = true
 			end
 		end
+
+		const cueOf = self.cueOf
+
+		if cueOf then
+			for _, nextCue in cueOf do
+				if nextCue.at < nextEndsAt then
+					nextEndsAt = nextCue.at
+				end
+			end
+		end
+	end
+
+	const kept = self.buffer
+
+	if kept and #kept > 0 then
+		isPolling = true
 	end
 
 	self.nextEndsAt = nextEndsAt
@@ -597,18 +837,18 @@ const function build(
 	options: Types.MachineOptions<any, any, any, any, any>?
 ): Self
 	if not Tree.isTree(tree) then
-		error(`SuperState.{source}: the tree must be made with tree.`, 4)
+		error(`Canopy.{source}: the tree must be made with tree.`, 4)
 	end
 
 	const given: Types.MachineOptions<any, any, any, any, any> = options or {}
 	const maxMoves = given.maxMoves or DEFAULT_MAX_MOVES
 
 	if type(maxMoves) ~= "number" or maxMoves < 1 then
-		error(`SuperState.{source}: 'maxMoves' must be 1 or more.`, 4)
+		error(`Canopy.{source}: 'maxMoves' must be 1 or more.`, 4)
 	end
 
 	if given.history ~= nil and not History.isHistory(given.history) then
-		error(`SuperState.{source}: 'history' must be made with history.`, 4)
+		error(`Canopy.{source}: 'history' must be made with history.`, 4)
 	end
 
 	-- Only the fields every machine has are in the constructor, because Luau sizes the table for every key listed there, `nil` ones included, and 17 keys would double it. The optional ones are set below when given.
@@ -639,7 +879,7 @@ const function build(
 
 	if given.timeScale ~= nil and given.timeScale ~= 1 then
 		if not isValidScale(given.timeScale) then
-			error(`SuperState.{source}: 'timeScale' must be more than 0.`, 4)
+			error(`Canopy.{source}: 'timeScale' must be more than 0.`, 4)
 		end
 
 		fields.timeScale = given.timeScale
@@ -649,7 +889,7 @@ const function build(
 		const isCount = type(given.trace) == "number"
 
 		if not isCount or given.trace < 1 then
-			error(`SuperState.{source}: 'trace' must be 1 or more.`, 4)
+			error(`Canopy.{source}: 'trace' must be 1 or more.`, 4)
 		end
 
 		fields.traceLimit = given.trace
@@ -723,10 +963,14 @@ function Machine.process(self: Self, now: number): boolean
 		end
 
 		if moves >= self.maxMoves then
-			report(`SuperState: stopped after {moves} moves in one process, at '{table.concat(self.path, " > ")}'.`)
+			report(`Canopy: stopped after {moves} moves in one process, at '{table.concat(self.path, " > ")}'.`)
 
 			break
 		end
+	end
+
+	if self.buffer then
+		retryBuffer(self, now)
 	end
 
 	if self.isStale then
@@ -736,7 +980,24 @@ function Machine.process(self: Self, now: number): boolean
 	return moves > 0
 end
 
-function Machine.send(self: Self, event: any, data: any?, at: number?): boolean
+const function isValidBuffer(keepFor: any): boolean
+	if type(keepFor) ~= "number" then
+		return false
+	end
+
+	const isPositive = keepFor >= 0
+	const isFinite = keepFor < math.huge
+
+	return isPositive and isFinite
+end
+
+function Machine.send(self: Self, event: any, data: any?, at: number?, options: Types.SendOptions?): boolean
+	const keepFor = if options then options.buffer else nil
+
+	if keepFor ~= nil and not isValidBuffer(keepFor) then
+		error("Canopy: 'buffer' must be seconds, 0 or more.", 2)
+	end
+
 	if self.hasStopped then
 		return false
 	end
@@ -753,6 +1014,7 @@ function Machine.send(self: Self, event: any, data: any?, at: number?): boolean
 				event = event,
 				data = data,
 				at = time,
+				buffer = keepFor,
 			}
 		)
 
@@ -761,9 +1023,15 @@ function Machine.send(self: Self, event: any, data: any?, at: number?): boolean
 
 	self.isBusy = true
 
-	const hasMoved = sendEvent(self, event, data, time)
+	const hasMoved = sendEvent(self, event, data, time, keepFor)
 
 	self.isBusy = false
+	flush(self)
+
+	if hasMoved and self.buffer then
+		retryBuffer(self, time)
+	end
+
 	settle(self)
 
 	return hasMoved
@@ -797,20 +1065,26 @@ function Machine.goTo(self: Self, target: any, data: any?, at: number?): boolean
 	const hasMoved = transition(self, target, data, time)
 
 	self.isBusy = false
+	flush(self)
+
+	if hasMoved and self.buffer then
+		retryBuffer(self, time)
+	end
+
 	settle(self)
 
 	return hasMoved
 end
 
--- Whether a move to `target` at `at` is one a cooldown refuses.
-const function isTargetRefused(self: Self, target: string, at: number): boolean
+-- Whether a move to `target` with `data` at `at` is one a cooldown or `canEnter` refuses.
+const function isTargetRefused(self: Self, target: string, data: any, at: number): boolean
 	const targetPath = self.tree.pathOf[target]
 
-	if not targetPath or not self.tree.hasCooldowns then
+	if not targetPath or not self.tree.hasEntryChecks then
 		return false
 	end
 
-	return isRefused(self, target, targetPath, countShared(self, targetPath), at)
+	return isRefused(self, target, targetPath, countShared(self, targetPath), data, at)
 end
 
 function Machine.isCoolingDown(self: Self, name: any, at: number?): boolean
@@ -866,6 +1140,12 @@ function Machine.resume(self: Self, at: number?)
 		if isWaiting and isAhead then
 			run.endsAt += time - point
 		end
+
+		const nextCue = self.cueOf and self.cueOf[run]
+
+		if nextCue and nextCue.at > point then
+			nextCue.at += time - point
+		end
 	end
 
 	self.pausedAt = nil
@@ -879,7 +1159,7 @@ end
 
 function Machine.setTimeScale(self: Self, scale: number, at: number?)
 	if not isValidScale(scale) then
-		error("SuperState: the time scale must be more than 0.", 2)
+		error("Canopy: the time scale must be more than 0.", 2)
 	end
 
 	const previous = self.timeScale or 1
@@ -893,6 +1173,12 @@ function Machine.setTimeScale(self: Self, scale: number, at: number?)
 		if isWaiting and isAhead then
 			run.endsAt = point + (run.endsAt - point) * previous / scale
 		end
+
+		const nextCue = self.cueOf and self.cueOf[run]
+
+		if nextCue and nextCue.at > point then
+			nextCue.at = point + (nextCue.at - point) * previous / scale
+		end
 	end
 
 	self.timeScale = if scale == 1 then nil else scale
@@ -901,6 +1187,35 @@ end
 
 function Machine.getTimeScale(self: Self): number
 	return self.timeScale or 1
+end
+
+function Machine.hasTag(self: Self, tag: string): boolean
+	const leaf = self.path[#self.path]
+
+	if leaf and self.tree.tagsOf[leaf][tag] then
+		return true
+	end
+
+	checkTag(self, tag)
+
+	return false
+end
+
+function Machine.getTags(self: Self): { string }
+	const leaf = self.path[#self.path]
+	const tags = {}
+
+	if not leaf then
+		return tags
+	end
+
+	for tag in self.tree.tagsOf[leaf] do
+		table.insert(tags, tag)
+	end
+
+	table.sort(tags)
+
+	return tags
 end
 
 function Machine.forget(self: Self, name: any?)
@@ -935,16 +1250,50 @@ function Machine.stop(self: Self)
 		table.clear(self.queue)
 	end
 
+	self.buffer = nil
+
 	while #self.path > 0 do
 		exitLast(self, self.time)
 	end
+end
+
+function Machine.isBuffered(self: Self, event: any): boolean
+	for _, entry in self.buffer or {} do
+		if entry.event == event then
+			return true
+		end
+	end
+
+	return false
+end
+
+function Machine.clearBuffer(self: Self, event: any?)
+	const kept = self.buffer
+
+	if not kept then
+		return
+	end
+
+	if event == nil then
+		table.clear(kept)
+	else
+		for index, entry in kept do
+			if entry.event == event then
+				table.remove(kept, index)
+
+				break
+			end
+		end
+	end
+
+	refresh(self)
 end
 
 function Machine.isIn(self: Self, name: any): boolean
 	return table.find(self.path, name) ~= nil
 end
 
-function Machine.canSend(self: Self, event: any, at: number?): boolean
+function Machine.canSend(self: Self, event: any, data: any?, at: number?): boolean
 	if self.hasStopped then
 		return false
 	end
@@ -953,7 +1302,7 @@ function Machine.canSend(self: Self, event: any, at: number?): boolean
 		const handler = pickEvent(self.tree.stateOf[self.path[index]], event)
 		const isTarget = type(handler) == "string"
 
-		if isTarget and isTargetRefused(self, handler, at or self.time) then
+		if isTarget and isTargetRefused(self, handler, data, at or self.time) then
 			continue
 		end
 
@@ -978,12 +1327,16 @@ function Machine.getSnapshot(self: Self): Types.Snapshot<any, any>
 	const runs: { Types.SnapshotRun<any, any> } = table.create(#self.runs) :: any
 
 	for index, run in self.runs do
+		const nextCue = self.cueOf and self.cueOf[run]
+
 		runs[index] = {
 			name = run.name,
 			data = run.data,
 			startedAt = run.startedAt,
 			endsAt = if run.endsAt < math.huge then run.endsAt else nil,
 			isTimeUp = run.isTimeUp,
+			cue = if nextCue then nextCue.index else nil,
+			cueAt = if nextCue then nextCue.at else nil,
 		}
 	end
 
@@ -999,7 +1352,7 @@ end
 
 -- Errors with `message` about a snapshot that cannot be restored, at the caller of `restore` (through `checkSnapshot`, `Machine.restore` and the builder).
 const function refuseSnapshot(message: string): never
-	error(`SuperState.restore: {message}`, 5)
+	error(`Canopy.restore: {message}`, 5)
 end
 
 -- Checks that `snapshot` describes a machine of `tree`, before anything is made from it.
@@ -1040,6 +1393,16 @@ const function checkSnapshot(tree: Tree.BuiltTree, snapshot: any)
 
 		if not isAtDepth or not isUnderParent then
 			refuseSnapshot(`'{run.name}' is not where the snapshot puts it in the tree.`)
+		end
+
+		if run.cue ~= nil then
+			const cues = tree.stateOf[run.name].cues
+			const isIndex = type(run.cue) == "number" and cues ~= nil and cues[run.cue] ~= nil
+			const isTime = type(run.cueAt) == "number"
+
+			if not isIndex or not isTime then
+				refuseSnapshot(`the run of '{run.name}' has a cue its state's timeline does not have.`)
+			end
 		end
 	end
 
@@ -1096,6 +1459,16 @@ function Machine.restore(
 
 		table.insert(self.path, saved.name)
 		table.insert(self.runs, run)
+
+		if saved.cue then
+			const cueOf = self.cueOf or {}
+
+			self.cueOf = cueOf
+			cueOf[run] = {
+				index = saved.cue,
+				at = saved.cueAt,
+			}
+		end
 	end
 
 	refresh(self)

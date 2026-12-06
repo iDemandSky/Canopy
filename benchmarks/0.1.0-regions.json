@@ -1,0 +1,48 @@
+{
+  "name": "0.1.0-regions",
+  "version": "0.1.0",
+  "commit": "5e3f8c5",
+  "recordedAt": "2026-12-06",
+  "platform": "win32",
+  "results": {
+    "bench": {
+      "history, move and record": {"median":{"unit":"us","values":[1.547,1.696,1.932]},"fastest":{"unit":"us","values":[0.872,1.088,1.088]}},
+      "history, endsWith three": {"median":{"unit":"us","values":[0.115,0.103,0.135]},"fastest":{"unit":"us","values":[0.109,0.096,0.114]}},
+      "history, getRecords": {"median":{"unit":"us","values":[1.195,1.243,1.167]},"fastest":{"unit":"us","values":[0.912,0.888,0.818]}},
+      "history, getLast": {"median":{"unit":"us","values":[0.318,0.184,0.444]},"fastest":{"unit":"us","values":[0.131,0.118,0.351]}},
+      "create, flat": {"median":{"unit":"us","values":[1.866,1.005,2.148]},"fastest":{"unit":"us","values":[0.743,0.744,0.902]}},
+      "create, nested three deep": {"median":{"unit":"us","values":[2.726,1.076,3.83]},"fastest":{"unit":"us","values":[1.158,1.02,1.46]}},
+      "create, with history": {"median":{"unit":"us","values":[2.869,1.063,3.473]},"fastest":{"unit":"us","values":[1.31,0.952,1.178]}},
+      "process, idle, no duration": {"median":{"unit":"us","values":[0.056,0.055,0.059]},"fastest":{"unit":"us","values":[0.051,0.054,0.05]}},
+      "process, idle, duration not up": {"median":{"unit":"us","values":[0.057,0.055,0.056]},"fastest":{"unit":"us","values":[0.05,0.055,0.05]}},
+      "process, idle, nested three deep": {"median":{"unit":"us","values":[0.058,0.055,0.058]},"fastest":{"unit":"us","values":[0.051,0.055,0.052]}},
+      "process, onProcess that stays": {"median":{"unit":"us","values":[0.198,0.185,0.22]},"fastest":{"unit":"us","values":[0.185,0.181,0.198]}},
+      "process, time up and move": {"median":{"unit":"us","values":[1.394,1.468,1.453]},"fastest":{"unit":"us","values":[0.881,0.897,1.085]}},
+      "process, time up and move, with a timeline cue": {"median":{"unit":"us","values":[1.785,1.696,2.355]},"fastest":{"unit":"us","values":[1.441,1.131,1.673]}},
+      "send, ignored": {"median":{"unit":"us","values":[0.205,0.195,0.217]},"fastest":{"unit":"us","values":[0.195,0.19,0.188]}},
+      "send, move": {"median":{"unit":"us","values":[0.745,0.737,0.808]},"fastest":{"unit":"us","values":[0.658,0.599,0.711]}},
+      "send, move from three deep": {"median":{"unit":"us","values":[1.324,1.199,1.972]},"fastest":{"unit":"us","values":[0.999,0.968,1.089]}},
+      "send, move into memory": {"median":{"unit":"us","values":[1.214,1.217,1.248]},"fastest":{"unit":"us","values":[0.744,0.747,0.804]}},
+      "send, move through canEnter": {"median":{"unit":"us","values":[0.91,0.937,1.155]},"fastest":{"unit":"us","values":[0.766,0.772,0.792]}},
+      "send, ignored, kept in the buffer": {"median":{"unit":"us","values":[0.267,0.293,0.283]},"fastest":{"unit":"us","values":[0.249,0.25,0.257]}},
+      "process, one event kept": {"median":{"unit":"us","values":[0.32,0.32,0.327]},"fastest":{"unit":"us","values":[0.294,0.277,0.314]}},
+      "send, parallel, two regions, both move": {"median":{"unit":"us","values":[2.487,4.783,2.767]},"fastest":{"unit":"us","values":[1.845,3.223,1.986]}},
+      "goTo, flat": {"median":{"unit":"us","values":[0.619,0.993,0.592]},"fastest":{"unit":"us","values":[0.559,0.655,0.477]}},
+      "goTo, timed state": {"median":{"unit":"us","values":[0.921,0.825,0.563]},"fastest":{"unit":"us","values":[0.661,0.629,0.525]}},
+      "goTo, with every hook": {"median":{"unit":"us","values":[0.994,1.229,0.923]},"fastest":{"unit":"us","values":[0.644,0.769,0.56]}},
+      "query, isIn": {"median":{"unit":"us","values":[0.059,0.056,0.047]},"fastest":{"unit":"us","values":[0.053,0.048,0.046]}},
+      "query, getLeaf": {"median":{"unit":"us","values":[0.048,0.05,0.04]},"fastest":{"unit":"us","values":[0.04,0.042,0.04]}},
+      "query, getPath": {"median":{"unit":"us","values":[0.174,0.146,0.132]},"fastest":{"unit":"us","values":[0.063,0.094,0.088]}},
+      "query, getRun": {"median":{"unit":"us","values":[0.062,0.099,0.051]},"fastest":{"unit":"us","values":[0.056,0.09,0.05]}},
+      "query, hasTag": {"median":{"unit":"us","values":[0.065,0.098,0.055]},"fastest":{"unit":"us","values":[0.056,0.09,0.054]}},
+      "group, process, every machine waiting": {"median":{"unit":"us","values":[0.01,0.02,0.009]},"fastest":{"unit":"us","values":[0.009,0.018,0.009]}},
+      "group, process, every machine due and moving": {"median":{"unit":"us","values":[1.686,1.77,1.195]},"fastest":{"unit":"us","values":[1.307,1.367,1.15]}}
+    },
+    "memory": {
+      "memory, flat machine": {"bytes":{"unit":"bytes","values":[1315,1315,1313]}},
+      "memory, nested machine, three deep": {"bytes":{"unit":"bytes","values":[2008,2017,2021]}},
+      "memory, machine in a state with memory": {"bytes":{"unit":"bytes","values":[1362,1359,1356]}},
+      "memory, machine with a history": {"bytes":{"unit":"bytes","values":[1892,1903,1970]}}
+    }
+  }
+}

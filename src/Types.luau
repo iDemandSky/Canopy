@@ -1,4 +1,4 @@
---- The public types of SuperState. `Context` is the machine's shared data, `Event` the names it can be sent, `Name` the names of its states, `Data` what events and goTos carry, `Memory` a state's own data, and `Record` what a recorded state adds to the history.
+--- The public types of Canopy. `Context` is the machine's shared data, `Event` the names it can be sent, `Name` the names of its states, `Data` what events and goTos carry, `Memory` a state's own data, and `Record` what a recorded state adds to the history.
 const Identifier = require("./Identifier")
 
 const typing = {}
@@ -35,10 +35,13 @@ export type GoTo<Name, Data> = {
 --- Seconds, or `{ min, max }` rolled on each entry.
 export type Duration = number | { number }
 
---- A state's name, or a function returning a `GoTo` (`nil` lets the outer states handle it).
+--- What a handler, `onTimeUp` function or `onProcess` returns, made with `stay`: the event is handled, and the machine stays where it is.
+export type Stay = { identifier: Identifier.StayIdentifier }
+
+--- A state's name, or a function returning a `GoTo` to move, `Stay` to take the event without moving, or `nil` to let the outer states handle it.
 export type Handler<Context, Name, Data, Memory> =
 	| Name
-	| (context: Context, run: Run<Name, Data, Memory>, data: Data?) -> GoTo<Name, Data>?
+	| (context: Context, run: Run<Name, Data, Memory>, data: Data?) -> (GoTo<Name, Data> | Stay)?
 
 --- A state as given to `state`.
 export type StateDefinition<Context, Event, Name, Data, Memory, Record> = {
@@ -51,8 +54,8 @@ export type StateDefinition<Context, Event, Name, Data, Memory, Record> = {
 	--- Handles the end of `duration`; `nil` passes it to the outer states.
 	onTimeUp: Handler<Context, Name, Data, Memory>?,
 	onStart: ((context: Context, run: Run<Name, Data, Memory>) -> ())?,
-	--- Returns a `GoTo` to change state, or `nil` to stay.
-	onProcess: ((context: Context, run: Run<Name, Data, Memory>, now: number) -> GoTo<Name, Data>?)?,
+	--- Returns a `GoTo` to change state, or `nil` (or `Stay`) to stay.
+	onProcess: ((context: Context, run: Run<Name, Data, Memory>, now: number) -> (GoTo<Name, Data> | Stay)?)?,
 	onEnd: ((context: Context, run: Run<Name, Data, Memory>) -> ())?,
 	--- Records each entry in the machine's history, with what it returns.
 	record: ((context: Context, run: Run<Name, Data, Memory>) -> Record)?,
@@ -60,9 +63,15 @@ export type StateDefinition<Context, Event, Name, Data, Memory, Record> = {
 	remember: boolean?,
 	--- Seconds after leaving before it can be entered again. A refused move passes the event to the outer states.
 	cooldown: number?,
+	--- Whether the state may be entered, given what the move carries. A refused move passes the event to the outer states, as a cooldown does.
+	canEnter: ((context: Context, data: Data?) -> boolean)?,
+	--- Functions run at set seconds into the state, such as `[0.2] = spawnHitbox`. Each runs once per entry, in order of time, if the machine is still in the state; one at the end of `duration` runs before `onTimeUp`. Only for side effects: to move, send an event or call `goTo`.
+	timeline: { [number]: (context: Context, run: Run<Name, Data, Memory>) -> () }?,
+	--- Names this state, and every state inside it, answers `true` to in `hasTag`, such as `"canMove"`.
+	tags: { string }?,
 }
 
---- A checked state, made with `state`. Only SuperState reads its fields.
+--- A checked state, made with `state`. Only Canopy reads its fields.
 export type State<Context, Event, Name, Data, Record = nil> = { identifier: Identifier.StateIdentifier }
 
 --- A tree as given to `tree`.
@@ -127,6 +136,9 @@ export type SnapshotRun<Name, Data> = {
 	startedAt: number,
 	endsAt: number?,
 	isTimeUp: boolean,
+	--- Which cue of the state's timeline runs next, counting from 1, and when. `nil` once every cue has run, or for a state without a timeline.
+	cue: number?,
+	cueAt: number?,
 }
 
 --- Where a machine stands, as plain data to send to clients or save, made by `getSnapshot` and read by `restore`. State memory is left out and made again on restore.
@@ -167,6 +179,12 @@ export type Hooks<Context, Event, Name, Data> = {
 }
 
 --- How a machine is made.
+--- How `send` treats an event no state takes.
+export type SendOptions = {
+	--- Seconds to keep the event and try it again, after each move and on each `process`, until a state takes it. Sending the same event again replaces the kept one.
+	buffer: number?,
+}
+
 export type MachineOptions<Context, Event, Name, Data, Record = nil> = {
 	--- The start time, 0 by default.
 	at: number?,
@@ -189,7 +207,17 @@ export type Machine<Context, Event, Name, Data, Record = nil> = {
 	--- Runs time-ups and `onProcess` until nothing changes. Returns whether the machine moved.
 	process: (self: Machine<Context, Event, Name, Data, Record>, now: number) -> boolean,
 	--- Sends an event to the innermost state, then outwards until one handles it. Returns whether the machine moved.
-	send: (self: Machine<Context, Event, Name, Data, Record>, event: Event, data: Data?, at: number?) -> boolean,
+	send: (
+		self: Machine<Context, Event, Name, Data, Record>,
+		event: Event,
+		data: Data?,
+		at: number?,
+		options: SendOptions?
+	) -> boolean,
+	--- Whether `event` is kept in the buffer, to be tried again.
+	isBuffered: (self: Machine<Context, Event, Name, Data, Record>, event: Event) -> boolean,
+	--- Drops `event` from the buffer, or every kept event.
+	clearBuffer: (self: Machine<Context, Event, Name, Data, Record>, event: Event?) -> (),
 	--- Moves to `target` at once. Returns `false` for a state the tree does not have.
 	goTo: (self: Machine<Context, Event, Name, Data, Record>, target: Name, data: Data?, at: number?) -> boolean,
 	--- Freezes every duration and skips `process` until `resume`. Events and goTos still work.
@@ -205,8 +233,8 @@ export type Machine<Context, Event, Name, Data, Record = nil> = {
 	stop: (self: Machine<Context, Event, Name, Data, Record>) -> (),
 	--- Whether the machine is in `name`, or in a state inside it.
 	isIn: (self: Machine<Context, Event, Name, Data, Record>, name: Name) -> boolean,
-	--- Whether a state the machine is in has a handler for `event`, without sending it. A handler function counts even though it may pass the event on; a move to a state cooling down at `at` does not.
-	canSend: (self: Machine<Context, Event, Name, Data, Record>, event: Event, at: number?) -> boolean,
+	--- Whether a state the machine is in has a handler for `event`, without sending it. A handler function counts even though it may pass the event on; a move that a cooldown at `at`, or a `canEnter` given `data`, would refuse does not.
+	canSend: (self: Machine<Context, Event, Name, Data, Record>, event: Event, data: Data?, at: number?) -> boolean,
 	--- Whether `name` was left less than its `cooldown` ago, at `at` (the last process time by default).
 	isCoolingDown: (self: Machine<Context, Event, Name, Data, Record>, name: Name, at: number?) -> boolean,
 	--- When `name` could be entered again after it was last left, even if that time has passed. `nil` when it has no cooldown, was never left, is being run or was reset.
@@ -216,6 +244,10 @@ export type Machine<Context, Event, Name, Data, Record = nil> = {
 	resetCooldown: (self: Machine<Context, Event, Name, Data, Record>, name: Name?) -> (),
 	--- Clears the child `name` remembers, or what every state remembers, so it enters `initial` again.
 	forget: (self: Machine<Context, Event, Name, Data, Record>, name: Name?) -> (),
+	--- Whether a state on the active path has `tag`.
+	hasTag: (self: Machine<Context, Event, Name, Data, Record>, tag: string) -> boolean,
+	--- The tags of every state on the active path, sorted, in a new list.
+	getTags: (self: Machine<Context, Event, Name, Data, Record>) -> { string },
 
 
 	isStopped: (self: Machine<Context, Event, Name, Data, Record>) -> boolean,
@@ -250,6 +282,42 @@ export type Group<Context, Event, Name, Data, Record = nil> = {
 	getMachines: (self: Group<Context, Event, Name, Data, Record>) -> { Machine<Context, Event, Name, Data, Record> },
 }
 
+--- Machines that run side by side on one context, one per region, made by `parallel`.
+export type Parallel<Context, Event, Name, Data, Record = nil> = {
+	identifier: Identifier.ParallelIdentifier,
+	--- Processes every region. Returns whether any moved.
+	process: (self: Parallel<Context, Event, Name, Data, Record>, now: number) -> boolean,
+	--- Sends the event to every region. Returns whether any moved.
+	send: (
+		self: Parallel<Context, Event, Name, Data, Record>,
+		event: Event,
+		data: Data?,
+		at: number?,
+		options: SendOptions?
+	) -> boolean,
+	--- Moves the region that holds `target`.
+	goTo: (self: Parallel<Context, Event, Name, Data, Record>, target: Name, data: Data?, at: number?) -> boolean,
+	--- Whether any region has a handler for `event`, as `Machine.canSend` reads it.
+	canSend: (self: Parallel<Context, Event, Name, Data, Record>, event: Event, data: Data?, at: number?) -> boolean,
+	isIn: (self: Parallel<Context, Event, Name, Data, Record>, name: Name) -> boolean,
+	--- Whether a state on the active path of any region has `tag`.
+	hasTag: (self: Parallel<Context, Event, Name, Data, Record>, tag: string) -> boolean,
+	getTags: (self: Parallel<Context, Event, Name, Data, Record>) -> { string },
+	pause: (self: Parallel<Context, Event, Name, Data, Record>, at: number?) -> (),
+	resume: (self: Parallel<Context, Event, Name, Data, Record>, at: number?) -> (),
+	setTimeScale: (self: Parallel<Context, Event, Name, Data, Record>, scale: number, at: number?) -> (),
+	stop: (self: Parallel<Context, Event, Name, Data, Record>) -> (),
+	--- Whether every region has stopped.
+	isStopped: (self: Parallel<Context, Event, Name, Data, Record>) -> boolean,
+	--- The machine of the region named `regionName`, `nil` for a name it does not have.
+	getRegion: (self: Parallel<Context, Event, Name, Data, Record>, regionName: string) -> Machine<Context, Event, Name, Data, Record>?,
+	--- The names of the regions, sorted, in a new list.
+	getRegionNames: (self: Parallel<Context, Event, Name, Data, Record>) -> { string },
+	--- A snapshot of each region, by its name.
+	getSnapshot: (self: Parallel<Context, Event, Name, Data, Record>) -> { [string]: Snapshot<Name, Data> },
+	getContext: (self: Parallel<Context, Event, Name, Data, Record>) -> Context,
+}
+
 --- A state builder whose memory type is set, made by `withMemory`.
 export type MemoryBuilder<Context, Event, Name, Data, Memory, Record = nil> = {
 	state: (self: MemoryBuilder<Context, Event, Name, Data, Memory, Record>, definition: StateDefinition<Context, Event, Name, Data, Memory, Record>) -> State<Context, Event, Name, Data, Record>,
@@ -259,7 +327,8 @@ export type MemoryBuilder<Context, Event, Name, Data, Memory, Record = nil> = {
 export type SetupOptions<Event> = {
 	--- Every event of the machine. Each `on` key is checked against it when the state is built, and `send` warns once about an event outside it, because the type checker does not check the keys of an `on` table.
 	events: { Event },
-
+	--- Every tag a state may have. Each state's `tags` are checked against it when the state is built, and `hasTag` warns once about a tag outside it.
+	tags: { string }?,
 }
 
 --- The builders of one kind of machine, made by `setup`.
@@ -279,6 +348,9 @@ export type Setup<Context, Event, Name, Data, Record = nil> = {
 	) -> Tree<Context, Event, Name, Data, Record>,
 	--- Where a state leads, returned from `onProcess` or a handler. `data` reaches every state entered.
 	goTo: (target: Name, data: Data?) -> GoTo<Name, Data>,
+	--- What a handler returns to take an event without moving, so the outer states do not handle it.
+	stay: () -> Stay,
+
 	--- A started machine in the tree's `initial` state and its initial children.
 	new: (
 		tree: Tree<Context, Event, Name, Data, Record>,
@@ -294,6 +366,12 @@ export type Setup<Context, Event, Name, Data, Record = nil> = {
 	) -> Machine<Context, Event, Name, Data, Record>,
 	--- An empty group, which processes many machines in one call.
 	group: () -> Group<Context, Event, Name, Data, Record>,
+	--- One machine per region, each from its own tree, all on `context`. A state's name must be used once across the regions.
+	parallel: (
+		regions: { [string]: Tree<Context, Event, Name, Data, Record> },
+		context: Context,
+		options: MachineOptions<Context, Event, Name, Data, Record>?
+	) -> Parallel<Context, Event, Name, Data, Record>,
 	--- A history to give to `new`, keeping the last `limit` entries (16 by default).
 
 	history: (options: HistoryOptions<Name, Record>?) -> History<Name, Record>,

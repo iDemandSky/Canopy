@@ -1,12 +1,12 @@
 --!strict
 -- Every line marked EXPECT must be reported by the type checker.
-const SuperState = require("../../../src")
+const Canopy = require("../../../src")
 
 type Context = { health: number }
 type Event = "knockedBack" | "landed"
 type Name = "free" | "flying"
 
-const S = SuperState.setup<<Context, Event, Name, nil, nil>>()
+const S = Canopy.setup<<Context, Event, Name, nil, nil>>()
 
 const counted = S.withMemory(function()
 	return {
@@ -51,12 +51,11 @@ const machine = S.new(
 machine:send("jumped") -- EXPECT unknown event
 machine:goTo("flyng") -- EXPECT unknown state
 
-const _checked = SuperState.setup<<Context, Event, Name, nil, nil>>({
+const _checked = Canopy.setup<<Context, Event, Name, nil, nil>>({
 	events = {
 		"landd", -- EXPECT unknown event in the list
 	},
 })
-
 
 return function()
 	return misspelt, badTarget, badGoTo

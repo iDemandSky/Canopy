@@ -51,13 +51,68 @@ leaves the machine where it is, with one warning per tree and name.
 machine:send(
 	event: Event, -- The event's name
 	data: Data?, -- Passed to a handler function, and to the states entered
-	at: number? -- The time of the event; the last process time by default
+	at: number?, -- The time of the event; the last process time by default
+	options: SendOptions? -- { buffer: number? }, to keep an event no state takes
 ): boolean
 ```
 
 Sends an event to the innermost state, then outwards until a state's [handler](/guide/states#handlers) takes it.
 Returns whether the machine moved. Called while the machine is moving, the event waits until the move has finished,
 and `send` returns `false`.
+
+With `options.buffer`, an event no state takes is kept for that many seconds and tried again. See
+[Buffering input](#buffering-input).
+
+| | Cause | Message |
+| --- | --- | --- |
+| <Badge type="danger" text="Error" /> | `options.buffer` is not a number of 0 or more | `Canopy: 'buffer' must be seconds, 0 or more.` |
+
+### Buffering input
+
+A player who presses attack a moment before the current attack ends expects the next one to come out. Send the input with
+a `buffer`, and an event no state takes, or one whose move a [cooldown](/guide/states#cooldowns) or
+[`canEnter`](/guide/states#entry-conditions) refuses, is kept and tried again:
+
+- after each move made by `send` or `goTo`, and
+- on each [`process`](#process), including in a [group](/guide/groups),
+
+until a state takes it, or `buffer` seconds after it was sent. The time is real time: pausing or slowing the machine does
+not stretch it.
+
+::: code-group
+
+```luau [StarterPlayerScripts/Input.client.luau]
+UserInputService.InputBegan:Connect(function(input, isProcessed)
+	if not isProcessed and input.UserInputType == Enum.UserInputType.MouseButton1 then
+		machine:send("attack", nil, os.clock(), {
+			buffer = 0.25,
+		})
+	end
+end)
+```
+
+:::
+
+One copy of each event is kept: sending it again with a buffer replaces the kept one, with the new data and expiry. A
+retry is [traced](#tracing) only when a state takes it. The buffer is left out of [snapshots](#snapshots), and
+[`stop`](#stop) clears it.
+
+### isBuffered <Badge type="tip" text="Added in 0.1.0" />
+
+```luau
+machine:isBuffered(event: Event): boolean
+```
+
+Returns whether `event` is kept, waiting to be tried again.
+
+### clearBuffer <Badge type="tip" text="Added in 0.1.0" />
+
+```luau
+machine:clearBuffer(event: Event?): ()
+```
+
+Drops `event` from the buffer, or every kept event when `event` is `nil`. Use it when an input should no longer count,
+such as when the player lets go of a held button.
 
 ### process <Badge type="tip" text="Added in 0.1.0" />
 
@@ -77,9 +132,9 @@ Returns whether the machine moved. A machine that is moving or stopped returns `
 
 | | Cause | Message |
 | --- | --- | --- |
-| <Badge type="warning" text="Warning" /> | `maxMoves` moves were made in one call | `SuperState: stopped after <moves> moves in one process, at '<path>'.` |
-| <Badge type="warning" text="Warning" /> | `onProcess` returned something that is not a `goTo` | `SuperState: '<name>' returned something that is not a goTo from onProcess.` |
-| <Badge type="warning" text="Warning" /> | A handler function returned something that is not a `goTo` | `SuperState: a handler of '<name>' returned something that is not a goTo.` |
+| <Badge type="warning" text="Warning" /> | `maxMoves` moves were made in one call | `Canopy: stopped after <moves> moves in one process, at '<path>'.` |
+| <Badge type="warning" text="Warning" /> | `onProcess` returned something that is not a `goTo` or `stay` | `Canopy: '<name>' returned something that is not a goTo or stay from onProcess.` |
+| <Badge type="warning" text="Warning" /> | A handler function returned something that is not a `goTo` or `stay` | `Canopy: a handler of '<name>' returned something that is not a goTo or stay.` |
 
 ### goTo <Badge type="tip" text="Added in 0.1.0" />
 
@@ -92,12 +147,13 @@ machine:goTo(
 ```
 
 Moves the machine to `target` at once, as a returned `goTo` would. Returns `false` when the tree has no state named
-`target`. Called while the machine is moving, the move waits until the current one has finished, and `goTo` returns
+`target`, or when a state it would enter is [cooling down](/guide/states#cooldowns) or
+[refuses the move](/guide/states#entry-conditions). Called while the machine is moving, the move waits until the current one has finished, and `goTo` returns
 whether the tree has `target`.
 
 | | Cause | Message |
 | --- | --- | --- |
-| <Badge type="warning" text="Warning" /> | The tree has no state named `target` (once per tree and name) | `SuperState: '<target>' is not in the tree, so the machine stays where it is.` |
+| <Badge type="warning" text="Warning" /> | The tree has no state named `target` (once per tree and name) | `Canopy: '<target>' is not in the tree, so the machine stays where it is.` |
 
 ### resetCooldown <Badge type="tip" text="Added in 0.1.0" />
 
@@ -174,7 +230,7 @@ a paused machine to change the time left that `resume` will start from.
 
 | | Cause | Message |
 | --- | --- | --- |
-| <Badge type="danger" text="Error" /> | `scale` is not more than 0, or is `math.huge` | `SuperState: the time scale must be more than 0.` |
+| <Badge type="danger" text="Error" /> | `scale` is not more than 0, or is `math.huge` | `Canopy: the time scale must be more than 0.` |
 
 ### getTimeScale <Badge type="tip" text="Added in 0.1.0" />
 
@@ -194,17 +250,43 @@ machine:isIn(name: Name): boolean
 
 Returns whether the machine is in `name`, or in a state inside it.
 
+### hasTag <Badge type="tip" text="Added in 0.1.0" />
+
+```luau
+machine:hasTag(tag: string): boolean
+```
+
+Returns whether a state on the active path has `tag` in its [`tags`](/guide/states#tags). A stopped machine has no tags.
+
+| | Cause | Message |
+| --- | --- | --- |
+| <Badge type="warning" text="Warning" /> | `tag` is not in the setup's `tags` (once per tree and tag) | `Canopy: '<tag>' is not one of the tags given to setup.` |
+
+### getTags <Badge type="tip" text="Added in 0.1.0" />
+
+```luau
+machine:getTags(): { string }
+```
+
+Returns the tags of every state on the active path, sorted, in a new list.
+
 ### canSend <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau
-machine:canSend(event: Event, at: number?): boolean
+machine:canSend(
+	event: Event,
+	data: Data?, -- What the event would carry, passed to each canEnter
+	at: number? -- The time to check cooldowns at; the last process time by default
+): boolean
 ```
 
-Returns whether a state the machine is in has a handler for `event`, without sending it or running anything. Use it to
-grey out a button, or to keep an input buffered until the machine can take it. A handler function counts, even though it
-may return `nil` and pass the event on, because finding out would mean calling it. A handler naming a state that is
-[cooling down](/guide/states#cooldowns) at `at`, the last process time by default, does not count. A stopped machine
-returns `false`.
+Returns whether a state the machine is in has a handler for `event`, without sending it. Use it to grey out a button,
+or to keep an input buffered until the machine can take it. A handler function counts, even though it may return `nil`
+and pass the event on, because finding out would mean calling it. A handler naming a state that a move would not enter,
+because it is [cooling down](/guide/states#cooldowns) at `at` or its [`canEnter`](/guide/states#entry-conditions)
+refuses `data`, does not count. A stopped machine returns `false`.
+
+`canSend` runs each `canEnter` on the way, so keep them free of side effects.
 
 
 
@@ -387,12 +469,14 @@ type SnapshotRun<Name, Data> = {
 	startedAt: number,
 	endsAt: number?,
 	isTimeUp: boolean,
+	cue: number?,
+	cueAt: number?,
 }
 ```
 
 | Field | Description |
 | --- | --- |
-| `runs` | The runs of the states the machine is in, outermost first. A run's `endsAt` is `nil` for a state with no duration, because `math.huge` cannot be saved as JSON. |
+| `runs` | The runs of the states the machine is in, outermost first. A run's `endsAt` is `nil` for a state with no duration, because `math.huge` cannot be saved as JSON. A run's `cue` and `cueAt` are the next cue of its [timeline](/guide/states#timelines) and when it runs, `nil` once every cue has run. |
 | `time` | The last process time. |
 | `pausedAt` | When the machine was [paused](#pause), `nil` while running. |
 | `timeScale` | The [time scale](#settimescale), `nil` for 1. |

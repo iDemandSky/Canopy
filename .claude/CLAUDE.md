@@ -1,3 +1,3 @@
-# SuperState
+# Canopy
 
 @instructions/dependencies.md

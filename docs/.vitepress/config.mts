@@ -2,13 +2,11 @@ import { defineConfig } from 'vitepress'
 
 // https://vitepress.dev/reference/site-config
 export default defineConfig({
-  title: "SuperState",
+  title: "Canopy",
   description: "A hierarchical state machine for Roblox (Luau).",
-  base: '/SuperState/',
-  head: [['link', { rel: 'icon', type: 'image/svg+xml', href: '/SuperState/favicon.svg' }]],
+  base: '/Canopy/',
   themeConfig: {
     // https://vitepress.dev/reference/default-theme-config
-    logo: { light: '/logo-light.svg', dark: '/logo-dark.svg' },
     nav: [
       { text: 'Home', link: '/' },
       { text: 'About', link: '/introduction/about' },
@@ -20,7 +18,8 @@ export default defineConfig({
         text: 'Introduction',
         items: [
           { text: 'About', link: '/introduction/about' },
-          { text: 'Why SuperState', link: '/introduction/why' }
+          { text: 'Why Canopy', link: '/introduction/why' },
+          { text: 'Performance', link: '/introduction/performance' }
         ]
       },
       {
@@ -33,7 +32,7 @@ export default defineConfig({
           { text: 'Trees', link: '/guide/trees' },
           { text: 'History', link: '/guide/history' },
           { text: 'Groups', link: '/guide/groups' },
-          { text: 'Performance', link: '/guide/performance' },
+          { text: 'Parallel regions', link: '/guide/parallel' },
           { text: 'Typing', link: '/guide/typing' }
         ]
       },
@@ -55,7 +54,7 @@ export default defineConfig({
     ],
 
     socialLinks: [
-      { icon: 'github', link: 'https://github.com/iDemandSky/SuperState' }
+      { icon: 'github', link: 'https://github.com/iDemandSky/Canopy' }
     ]
   }
 })

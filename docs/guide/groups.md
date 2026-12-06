@@ -67,8 +67,8 @@ nothing.
 
 | | Cause | Message |
 | --- | --- | --- |
-| <Badge type="danger" text="Error" /> | `machine` was not made with `new` or `restore` | `SuperState: a group holds machines made with new or restore.` |
-| <Badge type="danger" text="Error" /> | `machine` is in another group | `SuperState: the machine is in another group already. Remove it from that group first.` |
+| <Badge type="danger" text="Error" /> | `machine` was not made with `new` or `restore` | `Canopy: a group holds machines made with new or restore.` |
+| <Badge type="danger" text="Error" /> | `machine` is in another group | `Canopy: the machine is in another group already. Remove it from that group first.` |
 
 ### remove <Badge type="tip" text="Added in 0.1.0" />
 
@@ -118,7 +118,7 @@ Returns a new list of the machines in the group, in no particular order.
 ### isGroup <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau
-SuperState.isGroup(value: unknown): boolean
+Canopy.isGroup(value: unknown): boolean
 ```
 
 Returns whether `value` was made by `group`.

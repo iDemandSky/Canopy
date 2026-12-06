@@ -3,10 +3,10 @@
 const Lest = require("@Lest")
 local describe, it, expect = Lest.describe, Lest.it, Lest.expect
 
-const SuperState = require("../src")
+const Canopy = require("../src")
 
 -- The specs try untyped and hand-written values on purpose, so their setup is typed loosely.
-const S = SuperState.setup<<any, string, string, any, any>>()
+const S = Canopy.setup<<any, string, string, any, any>>()
 
 -- A state that lasts `seconds`, then rests, and one that polls until told to stop.
 const function timedTree(seconds: number)
@@ -158,8 +158,8 @@ describe(
 				expect(function()
 					first:add({} :: any)
 				end).toThrow("holds machines")
-				expect(SuperState.isGroup(first)).toBe(true)
-				expect(SuperState.isGroup({})).toBe(false)
+				expect(Canopy.isGroup(first)).toBe(true)
+				expect(Canopy.isGroup({})).toBe(false)
 			end
 		)
 	end

@@ -14,9 +14,7 @@ The record of what `ember.toml` and `ember.lock` hold. Update it in the same com
 
 ## Direct dependencies
 
-| Package | Index | Constraint | Locked |
-| --- | --- | --- | --- |
-| `ukendio/jecs` | Wally | `^` (any) | 1.0.15 |
+None.
 
 ## Dev dependencies
 

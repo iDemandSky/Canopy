@@ -1,7 +1,7 @@
 # Benchmark recordings
 
 Each `<name>.json` here holds the `[bench]` lines of `lest bench` and `lest memory`, recorded for one version of
-SuperState. Comparing two of them shows what a change made faster or slower, without measuring the old code again by
+Canopy. Comparing two of them shows what a change made faster or slower, without measuring the old code again by
 hand.
 
 The suites run in Roblox Studio (Lest's `studio` backend), so a recording can only be made on a machine that has it.
@@ -24,7 +24,7 @@ At the root, with Studio installed:
 bench record
 ```
 
-It runs `larvae process`, builds `.lest/superstate-bench.rbxlx` from `bench.project.json`, runs `lest bench` and
+It runs `larvae process`, builds `.lest/canopy-bench.rbxlx` from `bench.project.json`, runs `lest bench` and
 `lest memory` twice each, and writes `benchmarks/<version>.json`, where the version is the one in `ember.toml`. Every
 measurement keeps the value of each run, so the file shows how much the runs differed. Recording again under the same
 name replaces the file.

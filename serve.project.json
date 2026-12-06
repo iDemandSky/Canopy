@@ -1,16 +1,16 @@
 {
-    "name": "SuperState",
+    "name": "Canopy",
     "tree": {
         "$className": "DataModel",
         "ReplicatedStorage": {
             "$className": "ReplicatedStorage",
-            "SuperState": {
+            "Canopy": {
                 "$path": "dist"
             },
             "Packages": {
                 "$path": "Packages"
             },
-            "SuperStateStories": {
+            "CanopyStories": {
                 "$path": "stories"
             }
         }

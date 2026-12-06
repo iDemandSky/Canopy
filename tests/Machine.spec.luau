@@ -3,10 +3,10 @@
 const Lest = require("@Lest")
 local describe, it, expect = Lest.describe, Lest.it, Lest.expect
 
-const SuperState = require("../src")
+const Canopy = require("../src")
 
 -- The specs try untyped and hand-written values on purpose, so their setup is typed loosely.
-const S = SuperState.setup<<any, string, string, any, any>>()
+const S = Canopy.setup<<any, string, string, any, any>>()
 
 describe(
 	"canSend",
@@ -260,7 +260,7 @@ describe(
 				machine:process(0.5)
 				expect(machine:goTo("dashing", nil, 1)).toBe(false)
 				expect(machine:getLeaf()).toBe("walking")
-				expect(machine:canSend("dash", 1)).toBe(true)
+				expect(machine:canSend("dash", nil, 1)).toBe(true)
 
 				machine:resetCooldown("dashing")
 				expect(machine:goTo("dashing", nil, 1)).toBe(true)
@@ -732,7 +732,7 @@ describe(
 describe(
 	"setup events",
 	function()
-		const Checked = SuperState.setup<<any, string, string, any, any>>({
+		const Checked = Canopy.setup<<any, string, string, any, any>>({
 			events = {
 				"landed",
 				"jumped",
@@ -783,12 +783,605 @@ describe(
 			"errors on events that are not names",
 			function()
 				expect(function()
-					SuperState.setup<<any, any, string, any, any>>({
+					Canopy.setup<<any, any, string, any, any>>({
 						events = {
 							5,
 						},
 					})
 				end).toThrow("'events' must be a list")
+			end
+		)
+	end
+)
+
+describe(
+	"stay",
+	function()
+		it(
+			"takes an event without moving, so the outer state does not handle it",
+			function()
+				local used = 0
+				const tree = S.tree({
+					initial = "outer",
+					states = {
+						outer = S.state({
+							initial = "inner",
+							on = {
+								attack = "other",
+							},
+							states = {
+								inner = S.state({
+									on = {
+										attack = function()
+											used += 1
+
+											return S.stay()
+										end,
+									},
+								}),
+							},
+						}),
+						other = S.state({}),
+					},
+				})
+				const machine = S.new(
+					tree,
+					{},
+					{
+						trace = 1,
+					}
+				)
+
+				expect(machine:send("attack")).toBe(false)
+				expect(used).toBe(1)
+				expect(machine:getLeaf()).toBe("inner")
+				expect(machine:getTrace()[1].handledBy).toBe("inner")
+				expect(Canopy.isStay(S.stay())).toBe(true)
+			end
+		)
+
+		it(
+			"keeps a time-up from passing outwards",
+			function()
+				const tree = S.tree({
+					initial = "outer",
+					states = {
+						outer = S.state({
+							initial = "inner",
+							onTimeUp = "other",
+							states = {
+								inner = S.state({
+									duration = 1,
+									onTimeUp = function()
+										return S.stay()
+									end,
+								}),
+							},
+						}),
+						other = S.state({}),
+					},
+				})
+				const machine = S.new(tree, {})
+
+				expect(machine:process(1)).toBe(false)
+				expect(machine:getLeaf()).toBe("inner")
+			end
+		)
+	end
+)
+
+describe(
+	"tags",
+	function()
+		const tree = S.tree({
+			initial = "free",
+			states = {
+				free = S.state({
+					tags = { "canMove", "canAttack" },
+				}),
+				stunned = S.state({
+					initial = "dazed",
+					tags = { "isHurt" },
+					states = {
+						dazed = S.state({
+							tags = { "canMove" },
+						}),
+						frozen = S.state({}),
+					},
+				}),
+			},
+		})
+
+		it(
+			"answers for the tags of the active path",
+			function()
+				const machine = S.new(tree, {})
+
+				expect(machine:hasTag("canMove")).toBe(true)
+				expect(machine:hasTag("isHurt")).toBe(false)
+				expect(machine:getTags()).toEqual({ "canAttack", "canMove" })
+
+				machine:goTo("dazed")
+				expect(machine:hasTag("isHurt")).toBe(true)
+				expect(machine:hasTag("canAttack")).toBe(false)
+				expect(machine:getTags()).toEqual({ "canMove", "isHurt" })
+
+				machine:goTo("frozen")
+				expect(machine:getTags()).toEqual({ "isHurt" })
+
+				machine:stop()
+				expect(machine:hasTag("isHurt")).toBe(false)
+				expect(machine:getTags()).toEqual({})
+			end
+		)
+
+		it(
+			"errors on tags that are not a list of names",
+			function()
+				expect(function()
+					S.state({
+						tags = { 5 } :: any,
+					})
+				end).toThrow("'tags' must be a list of tag names")
+			end
+		)
+
+		it(
+			"checks tags against the tags given to setup",
+			function()
+				const Checked = Canopy.setup<<any, string, string, any, any>>({
+					events = {},
+					tags = { "canMove" },
+				})
+
+				expect(function()
+					Checked.state({
+						tags = { "canMov" },
+					})
+				end).toThrow("'canMov' is not one of the tags given to setup")
+
+				const machine = Checked.new(
+					Checked.tree({
+						initial = "a",
+						states = {
+							a = Checked.state({
+								tags = { "canMove" },
+							}),
+						},
+					}),
+					{}
+				)
+
+				expect(machine:hasTag("canMove")).toBe(true)
+				expect(machine:hasTag("canMov")).toBe(false)
+			end
+		)
+
+		it(
+			"errors on tags given to setup that are not names",
+			function()
+				expect(function()
+					Canopy.setup<<any, any, string, any, any>>({
+						events = {},
+						tags = { 5 } :: any,
+					})
+				end).toThrow("'tags' must be a list")
+			end
+		)
+	end
+)
+
+describe(
+	"canEnter",
+	function()
+		const function makeMachine()
+			const tree = S.tree({
+				initial = "free",
+				states = {
+					free = S.state({
+						on = {
+							attack = "attacking",
+							cast = "casting",
+						},
+					}),
+					attacking = S.state({
+						canEnter = function(context)
+							return context.stamina > 0
+						end,
+						on = {
+							attack = "attacking",
+						},
+					}),
+					casting = S.state({
+						initial = "channel",
+						states = {
+							channel = S.state({
+								canEnter = function(context, spell)
+									return context.mana >= (spell or 0)
+								end,
+							}),
+						},
+					}),
+				},
+			})
+
+			return S.new(
+				tree,
+				{
+					stamina = 0,
+					mana = 5,
+				}
+			)
+		end
+
+		it(
+			"refuses a move into a state that says no, passing the event on",
+			function()
+				const machine = makeMachine()
+
+				expect(machine:canSend("attack")).toBe(false)
+				expect(machine:send("attack")).toBe(false)
+				expect(machine:goTo("attacking")).toBe(false)
+				expect(machine:getLeaf()).toBe("free")
+
+				machine:getContext().stamina = 1
+				expect(machine:canSend("attack")).toBe(true)
+				expect(machine:send("attack")).toBe(true)
+				expect(machine:getLeaf()).toBe("attacking")
+			end
+		)
+
+		it(
+			"checks re-entry and children entered by initial, with the move's data",
+			function()
+				const machine = makeMachine()
+
+				machine:getContext().stamina = 1
+				machine:send("attack")
+				machine:getContext().stamina = 0
+				expect(machine:send("attack")).toBe(false)
+
+				machine:goTo("free")
+				expect(machine:canSend("cast", 10)).toBe(false)
+				expect(machine:send("cast", 10)).toBe(false)
+				expect(machine:canSend("cast", 3)).toBe(true)
+				expect(machine:send("cast", 3)).toBe(true)
+				expect(machine:getLeaf()).toBe("channel")
+			end
+		)
+
+		it(
+			"errors when canEnter is not a function",
+			function()
+				expect(function()
+					S.state({
+						canEnter = true :: any,
+					})
+				end).toThrow("'canEnter' must be a function")
+			end
+		)
+	end
+)
+
+describe(
+	"timeline",
+	function()
+		const function makeMachine(log: { string }, options: any?)
+			const tree = S.tree({
+				initial = "attack",
+				states = {
+					attack = S.state({
+						duration = 1,
+						onTimeUp = "idle",
+						timeline = {
+							[0] = function()
+								table.insert(log, "start")
+							end,
+							[0.5] = function()
+								table.insert(log, "hit")
+							end,
+							[1] = function()
+								table.insert(log, "end")
+							end,
+							[2] = function()
+								table.insert(log, "never")
+							end,
+						},
+						onEnd = function()
+							table.insert(log, "left")
+						end,
+					}),
+					idle = S.state({}),
+				},
+			})
+
+			return S.new(tree, {}, options)
+		end
+
+		it(
+			"runs each cue once, in order, before the time-up at the same moment",
+			function()
+				const log = {}
+				const machine = makeMachine(log)
+
+				expect(log).toEqual({})
+				machine:process(0)
+				expect(log).toEqual({ "start" })
+				machine:process(0.4)
+				expect(log).toEqual({ "start" })
+				machine:process(0.6)
+				machine:process(0.7)
+				expect(log).toEqual({ "start", "hit" })
+				machine:process(5)
+				expect(log).toEqual({ "start", "hit", "end", "left" })
+				expect(machine:getLeaf()).toBe("idle")
+			end
+		)
+
+		it(
+			"runs every cue due in one process",
+			function()
+				const log = {}
+				const machine = makeMachine(log)
+
+				machine:process(0.9)
+				expect(log).toEqual({ "start", "hit" })
+			end
+		)
+
+		it(
+			"follows pauses and the time scale",
+			function()
+				const log = {}
+				const machine = makeMachine(log)
+
+				machine:process(0)
+				machine:pause(0.2)
+				machine:process(5)
+				expect(log).toEqual({ "start" })
+				machine:resume(10)
+				machine:process(10.2)
+				expect(log).toEqual({ "start" })
+				machine:process(10.3)
+				expect(log).toEqual({ "start", "hit" })
+
+				const slow = {}
+				const slowMachine = makeMachine(
+					slow,
+					{
+						timeScale = 0.5,
+					}
+				)
+
+				slowMachine:process(0.9)
+				expect(slow).toEqual({ "start" })
+				slowMachine:process(1)
+				expect(slow).toEqual({ "start", "hit" })
+			end
+		)
+
+		it(
+			"keeps its place in a snapshot",
+			function()
+				const log = {}
+				const machine = makeMachine(log)
+
+				machine:process(0.6)
+
+				const snapshot = machine:getSnapshot()
+
+				expect(snapshot.runs[1].cue).toBe(3)
+				expect(snapshot.runs[1].cueAt).toBe(1)
+
+				const restoredLog = {}
+				const restored = S.restore(makeMachine(restoredLog):getTree(), {}, snapshot)
+
+				expect(restored:process(0.7)).toBe(false)
+				expect(restoredLog).toEqual({})
+			end
+		)
+
+		it(
+			"errors on a timeline that does not map seconds to functions",
+			function()
+				expect(function()
+					S.state({
+						timeline = {
+							[-1] = function() end,
+						},
+					})
+				end).toThrow("'timeline' maps seconds (0 or more) to functions")
+			end
+		)
+	end
+)
+
+describe(
+	"buffer",
+	function()
+		const function makeMachine()
+			const tree = S.tree({
+				initial = "attacking",
+				states = {
+					attacking = S.state({
+						duration = 0.5,
+						onTimeUp = "free",
+					}),
+					free = S.state({
+						on = {
+							attack = "attacking",
+							jump = "jumping",
+						},
+					}),
+					jumping = S.state({}),
+				},
+			})
+
+			return S.new(
+				tree,
+				{},
+				{
+					trace = 10,
+				}
+			)
+		end
+
+		it(
+			"keeps an event no state takes and sends it once a state takes it",
+			function()
+				const machine = makeMachine()
+
+				expect(
+					machine:send(
+						"attack",
+						nil,
+						0.2,
+						{
+							buffer = 0.5,
+						}
+					)
+				).toBe(false)
+				expect(machine:isBuffered("attack")).toBe(true)
+				expect(machine:process(0.3)).toBe(false)
+				expect(#machine:getTrace()).toBe(1)
+
+				-- The time-up moves to `free`, and the kept attack moves back to `attacking`.
+				machine:process(0.6)
+				expect(machine:getLeaf()).toBe("attacking")
+				expect(machine:isBuffered("attack")).toBe(false)
+
+				const last = machine:getTrace()[#machine:getTrace()]
+
+				expect(last.event).toBe("attack")
+				expect(last.hasMoved).toBe(true)
+			end
+		)
+
+		it(
+			"drops an event once its buffer has run out",
+			function()
+				const machine = makeMachine()
+
+				machine:send(
+					"attack",
+					nil,
+					0,
+					{
+						buffer = 0.2,
+					}
+				)
+				machine:process(0.3)
+				expect(machine:isBuffered("attack")).toBe(false)
+				machine:process(0.6)
+				expect(machine:getLeaf()).toBe("free")
+			end
+		)
+
+		it(
+			"keeps one copy of each event, and tries them after a goTo",
+			function()
+				const machine = makeMachine()
+
+				machine:send(
+					"jump",
+					1,
+					0,
+					{
+						buffer = 1,
+					}
+				)
+				machine:send(
+					"jump",
+					2,
+					0,
+					{
+						buffer = 1,
+					}
+				)
+				machine:send(
+					"attack",
+					nil,
+					0,
+					{
+						buffer = 1,
+					}
+				)
+				machine:clearBuffer("attack")
+				expect(machine:isBuffered("attack")).toBe(false)
+				expect(machine:goTo("free", nil, 0.1)).toBe(true)
+				expect(machine:getLeaf()).toBe("jumping")
+				expect(machine:getRun("jumping").data).toBe(2)
+			end
+		)
+
+		it(
+			"polls while an event is kept, in a group too",
+			function()
+				const tree = S.tree({
+					initial = "free",
+					states = {
+						free = S.state({
+							on = {
+								attack = "attacking",
+							},
+						}),
+						attacking = S.state({
+							canEnter = function(context)
+								return context.isReady
+							end,
+						}),
+					},
+				})
+				const context = {
+					isReady = false,
+				}
+				const machine = S.new(tree, context)
+				const group = S.group()
+
+				group:add(machine)
+				machine:send(
+					"attack",
+					nil,
+					0,
+					{
+						buffer = 5,
+					}
+				)
+				expect(group:process(1)).toBe(0)
+
+				context.isReady = true
+				group:process(2)
+				expect(machine:getLeaf()).toBe("attacking")
+				expect(machine:isBuffered("attack")).toBe(false)
+
+				machine:send(
+					"attack",
+					nil,
+					2,
+					{
+						buffer = 5,
+					}
+				)
+				machine:clearBuffer()
+				expect(machine:isBuffered("attack")).toBe(false)
+			end
+		)
+
+		it(
+			"errors on a buffer that is not seconds",
+			function()
+				const machine = makeMachine()
+
+				expect(function()
+					machine:send(
+						"attack",
+						nil,
+						nil,
+						{
+							buffer = -1,
+						}
+					)
+				end).toThrow("'buffer' must be seconds, 0 or more")
 			end
 		)
 	end

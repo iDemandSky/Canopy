@@ -1,18 +1,17 @@
 --!strict
-const SuperState = require("../../src")
+const Canopy = require("../../src")
 
 type Context = { health: number }
 type Event = "knockedBack" | "landed" | "moveStarted"
 type Name = "free" | "usingMove" | "windUp" | "active" | "knockedBack" | "flying"
 
-const S = SuperState.setup<<Context, Event, Name, Model, nil>>({
+const S = Canopy.setup<<Context, Event, Name, Model, nil>>({
 	events = {
 		"knockedBack",
 		"landed",
 		"moveStarted",
 	},
 })
-
 
 const active = S.withMemory(function(context, data)
 	return {
@@ -36,6 +35,15 @@ const tree = S.tree({
 	initial = "free",
 	states = {
 		free = S.state({
+			canEnter = function(context, data)
+				const health: number = context.health
+				const target: Model? = data
+
+				return health > 0 and target == nil
+			end,
+			tags = {
+				"canMove",
+			},
 			on = {
 				knockedBack = "knockedBack",
 				moveStarted = "usingMove",
@@ -45,6 +53,12 @@ const tree = S.tree({
 			initial = "windUp",
 			states = {
 				windUp = S.state({
+					timeline = {
+						[0.1] = function(context, run)
+							const health: number = context.health
+							const startedAt: number = run.startedAt
+						end,
+					},
 					duration = 0.2,
 					onTimeUp = "active",
 				}),
@@ -58,6 +72,9 @@ const tree = S.tree({
 					on = {
 						landed = function(context, run, data)
 							return S.goTo("free")
+						end,
+						knockedBack = function(context, run, data)
+							return S.stay()
 						end,
 					},
 				}),
@@ -74,6 +91,31 @@ const machine = S.new(
 )
 
 machine:send("landed")
+
+const _canMove: boolean = machine:hasTag("canMove")
+const _tags: { string } = machine:getTags()
+const _canLand: boolean = machine:canSend("landed", nil, 1)
+machine:send(
+	"moveStarted",
+	nil,
+	1,
+	{
+		buffer = 0.2,
+	}
+)
+const _isBuffered: boolean = machine:isBuffered("moveStarted")
+machine:clearBuffer()
+
+const both = S.parallel(
+	{
+		body = tree,
+	},
+	{
+		health = 100,
+	}
+)
+const _isFree: boolean = both:isIn("free")
+const _region: Canopy.Machine<Context, Event, Name, Model, nil>? = both:getRegion("body")
 machine:goTo("free")
 
 const leaf: Name? = machine:getLeaf()

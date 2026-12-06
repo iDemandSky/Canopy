@@ -3,10 +3,10 @@
 const Lest = require("@Lest")
 local describe, it, expect = Lest.describe, Lest.it, Lest.expect
 
-const SuperState = require("../src")
+const Canopy = require("../src")
 
 -- The specs try untyped and hand-written values on purpose, so their setup is typed loosely.
-const S = SuperState.setup<<any, string, string, any, any>>()
+const S = Canopy.setup<<any, string, string, any, any>>()
 
 const COMBO = {
 	"slash",
@@ -275,8 +275,8 @@ describe(
 					)
 				end).toThrow()
 
-				expect(SuperState.isHistory(S.history())).toBe(true)
-				expect(SuperState.isHistory({})).toBe(false)
+				expect(Canopy.isHistory(S.history())).toBe(true)
+				expect(Canopy.isHistory({})).toBe(false)
 			end
 		)
 	end

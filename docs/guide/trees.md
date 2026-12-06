@@ -1,6 +1,6 @@
 ---
 title: Trees
-description: Ask a tree about its states, and check whether a value was built by SuperState.
+description: Ask a tree about its states, and check whether a value was built by Canopy.
 outline: [2, 3]
 ---
 
@@ -50,13 +50,13 @@ Returns whether `name` is `withinName` or a state inside it. `tree:isWithin("fly
 
 ## Checking objects
 
-Each object SuperState builds carries a private identifier, compared by identity, so a hand-written table with the
-same fields is never taken for one. `S.tree` and `S.new` use these checks to refuse anything SuperState did not build.
+Each object Canopy builds carries a private identifier, compared by identity, so a hand-written table with the
+same fields is never taken for one. `S.tree` and `S.new` use these checks to refuse anything Canopy did not build.
 
 ### isState <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau
-SuperState.isState(value: unknown): boolean
+Canopy.isState(value: unknown): boolean
 ```
 
 Returns whether `value` was made by `state` or `withMemory`.
@@ -64,7 +64,7 @@ Returns whether `value` was made by `state` or `withMemory`.
 ### isTree <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau
-SuperState.isTree(value: unknown): boolean
+Canopy.isTree(value: unknown): boolean
 ```
 
 Returns whether `value` was made by `tree`.
@@ -72,15 +72,23 @@ Returns whether `value` was made by `tree`.
 ### isGoTo <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau
-SuperState.isGoTo(value: unknown): boolean
+Canopy.isGoTo(value: unknown): boolean
 ```
 
 Returns whether `value` was made by `goTo`.
 
+### isStay <Badge type="tip" text="Added in 0.1.0" />
+
+```luau
+Canopy.isStay(value: unknown): boolean
+```
+
+Returns whether `value` was made by `stay`.
+
 ### isMachine <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau
-SuperState.isMachine(value: unknown): boolean
+Canopy.isMachine(value: unknown): boolean
 ```
 
 Returns whether `value` was made by `new`.
@@ -88,7 +96,7 @@ Returns whether `value` was made by `new`.
 ### isHistory <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau
-SuperState.isHistory(value: unknown): boolean
+Canopy.isHistory(value: unknown): boolean
 ```
 
 Returns whether `value` was made by `history`.
@@ -96,7 +104,7 @@ Returns whether `value` was made by `history`.
 ### isValidDuration <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau
-SuperState.isValidDuration(duration: Duration): boolean
+Canopy.isValidDuration(duration: Duration): boolean
 ```
 
 Returns whether `duration` is seconds (0 or more), or `{ min, max }` with `0 <= min <= max`. Use it to check a duration

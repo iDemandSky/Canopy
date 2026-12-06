@@ -1,16 +1,16 @@
 ---
-title: SuperState
-description: What SuperState is, how it works, and what it gives you.
+title: Canopy
+description: What Canopy is, how it works, and what it gives you.
 ---
 
-# SuperState
+# Canopy
 
-SuperState is a hierarchical state machine for Roblox, written in Luau. A state can hold child states, and a parent
+Canopy is a hierarchical state machine for Roblox, written in Luau. A state can hold child states, and a parent
 state is called a **superstate**. `knockedBack` can be the superstate of `flying` and `groundImpact`, so an event that
 `flying` does not handle, such as being knocked back again, is handled once by `knockedBack` for all of its children.
 
 ::: warning In development
-SuperState is in early development and has not been published yet. Its API may still change.
+Canopy is in early development and has not been published yet. Its API may still change.
 :::
 
 ## How it works
@@ -39,10 +39,26 @@ SuperState is in early development and has not been published yet. Its API may s
 - **Clear moves.** A move leaves only the states the current and target paths don't share, and enters down to the
   target and its initial children, with a hook for each step. See [How a machine moves](/guide/machines#how-a-machine-moves).
 - **Checked definitions.** A tree raises an error for a name used twice, a parent with no initial child, or a handler
-  that leads to a state the tree does not have. Each object SuperState builds carries a private identifier, so a
+  that leads to a state the tree does not have. Each object Canopy builds carries a private identifier, so a
   hand-written table cannot pass as one.
 - **No clock and no side effects.** A machine reads no clock and writes nothing outside itself. You pass the time, so a
   test can step it to any moment.
 
-Continue with the [Getting started](/guide/getting-started) guide, or read [Why SuperState](/introduction/why) for the
+## Performance
+
+Measured in Roblox Studio over 1000 machines, as the fastest round of each benchmark:
+
+| What | Cost |
+| --- | --- |
+| `process` on a machine with nothing due | 0.05 µs, however deep its states are |
+| A machine in a [group](/guide/groups) that is only waiting | 0.01 µs per `group:process` |
+| A move by `send` or `goTo` | 0.6 to 1 µs |
+| `isIn`, `hasTag`, `getLeaf` | 0.04 to 0.06 µs |
+| One new machine with two flat states | about 1.3 KB |
+
+A machine keeps the time its next duration ends, so a machine that is waiting costs one comparison per `process`. A
+group goes further and only runs the machines that have something to do. See [Performance](/introduction/performance) for every
+measurement and how to run them yourself.
+
+Continue with the [Getting started](/guide/getting-started) guide, or read [Why Canopy](/introduction/why) for the
 reasons behind it.

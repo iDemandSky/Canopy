@@ -12,7 +12,10 @@ export type MemoryFactory = (context: any, data: any) -> any
 -- The events given to `setup`, as a set.
 export type EventSet = { [string]: boolean }
 
--- A built state as SuperState reads it. The public `Types.State` hides these fields.
+-- What `setup` checks names against: its `events` and its `tags`, each as a set, or `nil` when it was not given them.
+export type Checks = { events: EventSet?, tags: { [string]: boolean }? }
+
+-- A built state as Canopy reads it. The public `Types.State` hides these fields.
 export type BuiltState = {
 	identifier: Identifier.StateIdentifier,
 	states: { [string]: BuiltState }?,
@@ -26,22 +29,34 @@ export type BuiltState = {
 	record: ((any, any) -> any)?,
 	remember: boolean?,
 	cooldown: number?,
+	canEnter: ((any, any) -> boolean)?,
+	tags: { string }?,
+	timeline: { [number]: (any, any) -> () }?,
+	-- The `timeline` as a list sorted by time, `nil` without one.
+	cues: { Cue }?,
 	memory: MemoryFactory?,
 }
 
--- A built tree as SuperState reads it. `stateOf` maps each name to its state, `pathOf` to its names from the outermost down.
+-- One function of a state's timeline: `run` is called `at` seconds after the state is entered.
+export type Cue = { at: number, run: (any, any) -> () }
+
+-- A built tree as Canopy reads it. `stateOf` maps each name to its state, `pathOf` to its names from the outermost down.
 export type BuiltTree = {
 	identifier: Identifier.TreeIdentifier,
 	initial: string,
 	states: { [string]: BuiltState },
 	stateOf: { [string]: BuiltState },
 	pathOf: { [string]: { string } },
-	-- Whether any state has a `cooldown`, so a move in a tree without one skips the check.
-	hasCooldowns: boolean,
+	-- Whether any state has a `cooldown` or `canEnter`, so a move in a tree without one skips the checks.
+	hasEntryChecks: boolean,
 	-- Whether any state remembers its child, so leaving a state in a tree without one skips the check.
 	hasRemember: boolean,
 	-- The events given to the setup that built the tree, so `send` can warn about another. `nil` without them.
 	events: EventSet?,
+	-- The tags given to the setup that built the tree, so `hasTag` can warn about another. `nil` without them.
+	tags: { [string]: boolean }?,
+	-- Each state's tags with those of every state holding it, as a set.
+	tagsOf: { [string]: { [string]: boolean } },
 }
 
 type State = BuiltState
@@ -57,6 +72,9 @@ const FIELDS: { [string]: string } = table.freeze({
 	onEnd = "function",
 	record = "function",
 	remember = "boolean",
+	canEnter = "function",
+	timeline = "table",
+	tags = "table",
 }) :: any
 
 const function isHandler(handler: any): boolean
@@ -84,7 +102,22 @@ function api.isTree(value: unknown): boolean
 	return (value :: any).identifier == Identifier.tree
 end
 
+--- The one `Stay`, shared because it carries nothing.
+api.STAY = table.freeze({
+	identifier = Identifier.stay,
+})
+
+--- Whether `value` was made by `stay`.
+function api.isStay(value: unknown): boolean
+	if type(value) ~= "table" then
+		return false
+	end
+
+	return (value :: any).identifier == Identifier.stay
+end
+
 --- Whether `value` was made by `goTo`.
+
 function api.isGoTo(value: unknown): boolean
 	if type(value) ~= "table" then
 		return false
@@ -127,9 +160,9 @@ function api.rollDuration(duration: Duration, random: Random?): number
 end
 
 --- A checked, frozen state with an optional memory factory. Errors on a wrong field.
-function api.state(definition: StateDefinition, memory: MemoryFactory?, events: EventSet?): State
+function api.state(definition: StateDefinition, memory: MemoryFactory?, checks: Checks?): State
 	if type(definition) ~= "table" then
-		error("SuperState.state: a state is a table.", 3)
+		error("Canopy.state: a state is a table.", 3)
 	end
 
 	-- The checks below catch what the types cannot: an unannotated setup, or a value cast past them.
@@ -140,52 +173,90 @@ function api.state(definition: StateDefinition, memory: MemoryFactory?, events: 
 		const isWrongType = value ~= nil and type(value) ~= expected
 
 		if isWrongType then
-			error(`SuperState.state: '{field}' must be a {expected}.`, 3)
+			error(`Canopy.state: '{field}' must be a {expected}.`, 3)
 		end
 	end
 
 	if unchecked.initial ~= nil and type(unchecked.initial) ~= "string" then
-		error("SuperState.state: 'initial' must be a state's name.", 3)
+		error("Canopy.state: 'initial' must be a state's name.", 3)
 	end
 
 	if unchecked.duration ~= nil and not api.isValidDuration(unchecked.duration) then
-		error("SuperState.state: 'duration' must be seconds (0 or more) or { min, max }.", 3)
+		error("Canopy.state: 'duration' must be seconds (0 or more) or { min, max }.", 3)
 	end
 
 	if unchecked.cooldown ~= nil then
 		const isNumber = type(unchecked.cooldown) == "number"
 
 		if not isNumber or unchecked.cooldown < 0 then
-			error("SuperState.state: 'cooldown' must be seconds, 0 or more.", 3)
+			error("Canopy.state: 'cooldown' must be seconds, 0 or more.", 3)
 		end
 	end
 
 	if unchecked.onTimeUp ~= nil and not isHandler(unchecked.onTimeUp) then
-		error("SuperState.state: 'onTimeUp' must be a state's name or a function.", 3)
+		error("Canopy.state: 'onTimeUp' must be a state's name or a function.", 3)
 	end
 
-	if unchecked.identifier ~= nil or unchecked.memory ~= nil then
+	if unchecked.identifier ~= nil or unchecked.memory ~= nil or unchecked.cues ~= nil then
 		error(
-			"SuperState.state: 'identifier' and 'memory' are set by SuperState. Use withMemory for a state's memory.",
+			"Canopy.state: 'identifier', 'memory' and 'cues' are set by Canopy. Use withMemory for a state's memory.",
 			3
 		)
+	end
+
+	const cues: { Cue } = {}
+
+	for at, run in unchecked.timeline or {} do
+		const isTime = type(at) == "number" and at >= 0 and at < math.huge
+
+		if not isTime or type(run) ~= "function" then
+			error("Canopy.state: 'timeline' maps seconds (0 or more) to functions.", 3)
+		end
+
+		table.insert(
+			cues,
+			table.freeze({
+				at = at,
+				run = run,
+			})
+		)
+	end
+
+	table.sort(
+		cues,
+		function(a: Cue, b: Cue)
+			return a.at < b.at
+		end
+	)
+
+	const events = if checks then checks.events else nil
+	const tags = if checks then checks.tags else nil
+
+	for _, tag in unchecked.tags or {} do
+		if type(tag) ~= "string" then
+			error("Canopy.state: 'tags' must be a list of tag names.", 3)
+		end
+
+		if tags and not tags[tag] then
+			error(`Canopy.state: '{tag}' is not one of the tags given to setup.`, 3)
+		end
 	end
 
 	for event, handler in unchecked.on or {} do
 		const isEventName = type(event) == "string"
 
 		if not isEventName or not isHandler(handler) then
-			error("SuperState.state: 'on' maps an event's name to a state's name or a function.", 3)
+			error("Canopy.state: 'on' maps an event's name to a state's name or a function.", 3)
 		end
 
 		if events and not events[event] then
-			error(`SuperState.state: '{event}' is not one of the events given to setup.`, 3)
+			error(`Canopy.state: '{event}' is not one of the events given to setup.`, 3)
 		end
 	end
 
 	for name, child in unchecked.states or {} do
 		if type(name) ~= "string" or not api.isState(child) then
-			error("SuperState.state: 'states' maps names to states made with state.", 3)
+			error("Canopy.state: 'states' maps names to states made with state.", 3)
 		end
 	end
 
@@ -193,6 +264,7 @@ function api.state(definition: StateDefinition, memory: MemoryFactory?, events: 
 
 	state.identifier = Identifier.state
 	state.memory = memory
+	state.cues = if #cues > 0 then table.freeze(cues) else nil
 
 	return table.freeze(state)
 end
@@ -205,7 +277,7 @@ const function index(
 )
 	for name, state in states do
 		if stateOf[name] then
-			error(`SuperState.tree: the state '{name}' is used twice. A name must be used once in the whole tree.`, 4)
+			error(`Canopy.tree: the state '{name}' is used twice. A name must be used once in the whole tree.`, 4)
 		end
 
 		const path = table.clone(parentPath)
@@ -222,7 +294,7 @@ end
 
 const function checkHandler(name: string, handler: any, stateOf: { [string]: State }, source: string)
 	if type(handler) == "string" and not stateOf[handler] then
-		error(`SuperState.tree: the state '{name}' goes to '{handler}' on {source}, which is not in the tree.`, 4)
+		error(`Canopy.tree: the state '{name}' goes to '{handler}' on {source}, which is not in the tree.`, 4)
 	end
 end
 
@@ -261,21 +333,21 @@ end
 table.freeze(TreeMethods)
 
 --- A checked, indexed tree. Errors on a repeated name, a missing `initial` or a handler leading to an unknown state.
-function api.tree(definition: TreeDefinition, events: EventSet?): BuiltTree
+function api.tree(definition: TreeDefinition, checks: Checks?): BuiltTree
 	if type(definition) ~= "table" then
-		error("SuperState.tree: a tree is { initial, states }.", 3)
+		error("Canopy.tree: a tree is { initial, states }.", 3)
 	end
 
 	-- The checks below catch what the types cannot: an unannotated setup, or a value cast past them.
 	const unchecked: any = definition
 
 	if type(unchecked.states) ~= "table" then
-		error("SuperState.tree: a tree is { initial, states }.", 3)
+		error("Canopy.tree: a tree is { initial, states }.", 3)
 	end
 
 	for name, state in unchecked.states do
 		if type(name) ~= "string" or not api.isState(state) then
-			error("SuperState.tree: 'states' maps names to states made with state.", 3)
+			error("Canopy.tree: 'states' maps names to states made with state.", 3)
 		end
 	end
 
@@ -285,21 +357,34 @@ function api.tree(definition: TreeDefinition, events: EventSet?): BuiltTree
 	index(unchecked.states, {}, stateOf, pathOf)
 
 	if type(unchecked.initial) ~= "string" or not unchecked.states[unchecked.initial] then
-		error("SuperState.tree: 'initial' must be one of the outermost states.", 3)
+		error("Canopy.tree: 'initial' must be one of the outermost states.", 3)
 	end
 
-	local hasCooldowns = false
+	local hasEntryChecks = false
 	local hasRemember = false
+	const tagsOf: { [string]: { [string]: boolean } } = {}
+
+	for name, path in pathOf do
+		const set: { [string]: boolean } = {}
+
+		for _, holder in path do
+			for _, tag in stateOf[holder].tags or {} do
+				set[tag] = true
+			end
+		end
+
+		tagsOf[name] = table.freeze(set)
+	end
 
 	for name, state in stateOf do
 		const children = state.states
 
-		if state.cooldown then
-			hasCooldowns = true
+		if state.cooldown or state.canEnter then
+			hasEntryChecks = true
 		end
 
 		if state.remember and not children then
-			error(`SuperState.tree: the state '{name}' remembers its child but holds no states.`, 3)
+			error(`Canopy.tree: the state '{name}' remembers its child but holds no states.`, 3)
 		end
 
 		if state.remember then
@@ -308,14 +393,11 @@ function api.tree(definition: TreeDefinition, events: EventSet?): BuiltTree
 		const hasValidInitial = children ~= nil and state.initial ~= nil and children[state.initial] ~= nil
 
 		if children and not hasValidInitial then
-			error(
-				`SuperState.tree: the state '{name}' holds other states and needs an 'initial' that is one of them.`,
-				3
-			)
+			error(`Canopy.tree: the state '{name}' holds other states and needs an 'initial' that is one of them.`, 3)
 		end
 
 		if state.initial and not children then
-			error(`SuperState.tree: the state '{name}' has an 'initial' but holds no states.`, 3)
+			error(`Canopy.tree: the state '{name}' has an 'initial' but holds no states.`, 3)
 		end
 
 		if state.on then
@@ -334,9 +416,11 @@ function api.tree(definition: TreeDefinition, events: EventSet?): BuiltTree
 			states = table.freeze(table.clone(definition.states)),
 			stateOf = table.freeze(stateOf),
 			pathOf = table.freeze(pathOf),
-			hasCooldowns = hasCooldowns,
+			hasEntryChecks = hasEntryChecks,
 			hasRemember = hasRemember,
-			events = events,
+			events = if checks then checks.events else nil,
+			tags = if checks then checks.tags else nil,
+			tagsOf = table.freeze(tagsOf),
 		},
 		TreeMethods
 	)
@@ -347,7 +431,7 @@ end
 --- Where a state leads. `data` reaches every state entered.
 function api.goTo(target: string, data: any?): GoTo
 	if type(target) ~= "string" then
-		error("SuperState.goTo: the target is a state's name.", 3)
+		error("Canopy.goTo: the target is a state's name.", 3)
 	end
 
 	const goTo: GoTo = {

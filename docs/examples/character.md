@@ -9,10 +9,17 @@ A character is free, using a move, or knocked back. A move runs through three ti
 interrupts any of them. The superstates hold the handlers their children share, so each phase only says where it goes
 next.
 
+It also shows:
+
+- **tags**, so movement code asks `hasTag("canMove")` rather than listing states;
+- a **cooldown** on `usingMove`, so moves cannot be chained faster than once a second;
+- a **timeline** on `active`, which spawns the hitbox a tenth of a second in;
+- the setup's **events and tags lists**, which catch a misspelt `on` key or tag when the tree is built.
+
 ::: code-group
 
 ```luau [ReplicatedStorage/CharacterStates.luau]
-const SuperState = require("@SuperState")
+const Canopy = require("@Canopy")
 
 export type Context = {
 	humanoid: Humanoid,
@@ -30,12 +37,27 @@ export type Name =
 	| "wallImpact"
 	| "groundImpact"
 
-const S = SuperState.setup<<Context, Event, Name, string, nil>>()
+const S = Canopy.setup<<Context, Event, Name, string, nil>>({
+	events = {
+		"moveStarted",
+		"moveCancelled",
+		"knockedBack",
+		"hitWall",
+		"landed",
+	},
+	tags = {
+		"canMove",
+	},
+})
+
+-- Damages what the move hits. Your game's own hitbox code goes here.
+const function spawnHitbox(humanoid: Humanoid, move: string?) end
 
 const tree = S.tree({
 	initial = "free",
 	states = {
 		free = S.state({
+			tags = { "canMove" },
 			on = {
 				knockedBack = "knockedBack",
 				moveStarted = "usingMove",
@@ -43,6 +65,7 @@ const tree = S.tree({
 		}),
 		usingMove = S.state({
 			initial = "windUp",
+			cooldown = 1,
 			on = {
 				knockedBack = "knockedBack",
 				moveCancelled = "free",
@@ -61,8 +84,14 @@ const tree = S.tree({
 				active = S.state({
 					duration = 0.2,
 					onTimeUp = "recovery",
+					timeline = {
+						[0.1] = function(context)
+							spawnHitbox(context.humanoid, context.move)
+						end,
+					},
 				}),
 				recovery = S.state({
+					tags = { "canMove" },
 					duration = 0.4,
 					onTimeUp = "free",
 				}),
@@ -114,6 +143,11 @@ const RunService = game:GetService("RunService")
 const CharacterStates = require(ReplicatedStorage.CharacterStates)
 
 const S = CharacterStates.S
+const characters = S.group()
+
+RunService.Heartbeat:Connect(function()
+	characters:process(os.clock())
+end)
 
 const function track(humanoid: Humanoid)
 	const machine = S.new(CharacterStates.tree, {
@@ -128,12 +162,10 @@ const function track(humanoid: Humanoid)
 		},
 	})
 
-	const connection = RunService.Heartbeat:Connect(function()
-		machine:process(os.clock())
-	end)
+	characters:add(machine)
 
 	humanoid.Died:Once(function()
-		connection:Disconnect()
+		-- A stopped machine leaves its group by itself.
 		machine:stop()
 	end)
 
@@ -146,4 +178,20 @@ return track
 :::
 
 `machine:send("moveStarted", "uppercut")` enters `usingMove`, then `windUp`. `machine:send("knockedBack")` during any
-phase leaves the phase and `usingMove`, and enters `knockedBack` and `flying`.
+phase leaves the phase and `usingMove`, and enters `knockedBack` and `flying`. The [group](/guide/groups) processes
+every character in one call, and skips the ones only waiting for an event.
+
+A player who presses a move a moment too early, during `recovery` or the cooldown, expects it to come out once it can.
+Send the input with a [buffer](/guide/machines#buffering-input), and read the tag to set the walk speed:
+
+::: code-group
+
+```luau [ServerScriptService/Characters.server.luau]
+machine:send("moveStarted", "uppercut", os.clock(), {
+	buffer = 0.2,
+})
+
+humanoid.WalkSpeed = if machine:hasTag("canMove") then 16 else 0
+```
+
+:::

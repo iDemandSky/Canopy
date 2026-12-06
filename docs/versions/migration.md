@@ -1,6 +1,6 @@
 ---
 title: Migration
-description: What to change in your code for each release of SuperState.
+description: What to change in your code for each release of Canopy.
 ---
 
 # Migration

@@ -1,13 +1,13 @@
 --!strict
 -- A combo: three skills in a row make the next one its ultimate form. Lines marked EXPECT must be reported.
-const SuperState = require("../../../src")
+const Canopy = require("../../../src")
 
 type Skill = "slash" | "kick" | "burst"
-type Context = { history: SuperState.History<Name, Skill> }
+type Context = { history: Canopy.History<Name, Skill> }
 type Event = "skillUsed" | "skillEnded"
 type Name = "free" | "usingSkill" | "ultimate"
 
-const S = SuperState.setup<<Context, Event, Name, Skill, Skill>>()
+const S = Canopy.setup<<Context, Event, Name, Skill, Skill>>()
 
 const COMBO: { Skill } = {
 	"slash",

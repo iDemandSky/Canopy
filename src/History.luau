@@ -32,11 +32,11 @@ function History.new(options: Types.HistoryOptions<any, any>?): Types.History<an
 	const limit = given.limit or DEFAULT_LIMIT
 
 	if type(limit) ~= "number" or limit < 1 then
-		error("SuperState.history: 'limit' must be 1 or more.", 3)
+		error("Canopy.history: 'limit' must be 1 or more.", 3)
 	end
 
 	if given.entries ~= nil and type(given.entries) ~= "table" then
-		error("SuperState.history: 'entries' must be a list of entries.", 3)
+		error("Canopy.history: 'entries' must be a list of entries.", 3)
 	end
 
 	const self: Self = setmetatable(
@@ -54,7 +54,7 @@ function History.new(options: Types.HistoryOptions<any, any>?): Types.History<an
 		const isEntry = type(entry) == "table" and type(entry.enteredAt) == "number"
 
 		if not isEntry then
-			error("SuperState.history: each of 'entries' needs a number 'enteredAt'.", 3)
+			error("Canopy.history: each of 'entries' needs a number 'enteredAt'.", 3)
 		end
 
 		History.push(self, table.clone(entry))

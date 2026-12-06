@@ -185,7 +185,7 @@ end
 
 function Group.add(self: Self, machine: Types.Machine<any, any, any, any, any>)
 	if not Machine.isMachine(machine) then
-		error("SuperState: a group holds machines made with new or restore.", 2)
+		error("Canopy: a group holds machines made with new or restore.", 2)
 	end
 
 	const member: Member = machine :: any
@@ -195,7 +195,7 @@ function Group.add(self: Self, machine: Types.Machine<any, any, any, any, any>)
 	end
 
 	if member.group ~= nil then
-		error("SuperState: the machine is in another group already. Remove it from that group first.", 2)
+		error("Canopy: the machine is in another group already. Remove it from that group first.", 2)
 	end
 
 	member.group = self

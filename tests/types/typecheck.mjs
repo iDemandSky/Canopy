@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Type-checks SuperState with luau-lsp and the new type solver, which Studio uses:
+// Type-checks Canopy with luau-lsp and the new type solver, which Studio uses:
 //
 // - `src` and every `.luau` file directly in `tests/types` must have no type error.
 // - Each file in `tests/types/invalid` holds mistakes on purpose. Every line marked `-- EXPECT` must have an error, and
