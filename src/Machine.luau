@@ -1218,6 +1218,16 @@ function Machine.getTags(self: Self): { string }
 	return tags
 end
 
+function Machine.getInfo(self: Self): any
+	const leaf = self.path[#self.path]
+
+	if not leaf then
+		return nil
+	end
+
+	return self.tree.infoOf[leaf]
+end
+
 function Machine.forget(self: Self, name: any?)
 	const rememberedOf = self.rememberedOf
 

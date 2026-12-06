@@ -25,16 +25,18 @@ const S = Canopy.setup<<Context, Event, Name, Model, nil>>()
 
 :::
 
-## setup <Badge type="tip" text="Added in 0.1.0" />
+## setup <Badge type="tip" text="Added in 0.1.0" /> <Badge type="warning" text="Changed in 0.2.0" />
+
+The sixth type, `Info`, was added in 0.2.0.
 
 ```luau
-Canopy.setup<<Context, Event, Name, Data, Record>>(
+Canopy.setup<<Context, Event, Name, Data, Record, Info>>(
 	options: SetupOptions<Event>? -- Every event and tag, to check the keys of each `on` table and each state's tags
-): Setup<Context, Event, Name, Data, Record>
+): Setup<Context, Event, Name, Data, Record, Info>
 ```
 
-Returns the builders below, typed with the five types. Give all five, with `nil` for `Data` or `Record` when you don't
-use them: a type left out is not checked.
+Returns the builders below, typed with the six types. Give the first five, with `nil` for `Data` or `Record` when you
+don't use them: a type left out is not checked. `Info` may be left out when no state has [`info`](/guide/states#info).
 
 - `options` — a table with:
   - `events: { Event }` — every event the machine can be sent. The type checker checks this list against `Event`,
@@ -69,19 +71,21 @@ const S = Canopy.setup<<Context, Event, Name, Data, nil>>({
 | <Badge type="danger" text="Error" /> | A state's `on` has a key not in `options.events` (from `state` and `withMemory`) | `Canopy.state: '<event>' is not one of the events given to setup.` |
 | <Badge type="warning" text="Warning" /> | `send` was given an event not in `options.events` that no state handled (once per tree and event) | `Canopy: '<event>' is not one of the events given to setup.` |
 
-### Setup type <Badge type="tip" text="Added in 0.1.0" />
+### Setup type <Badge type="tip" text="Added in 0.1.0" /> <Badge type="warning" text="Changed in 0.2.0" />
+
+`Info` was added in 0.2.0.
 
 ```luau
-type Setup<Context, Event, Name, Data, Record = nil> = {
-	state: (definition: StateDefinition<Context, Event, Name, Data, nil, Record>) -> State<Context, Event, Name, Data, Record>,
-	withMemory: <Memory>(factory: (context: Context, data: Data?) -> Memory) -> MemoryBuilder<Context, Event, Name, Data, Memory, Record>,
-	tree: (definition: TreeDefinition<Context, Event, Name, Data, Record>) -> Tree<Context, Event, Name, Data, Record>,
+type Setup<Context, Event, Name, Data, Record = nil, Info = nil> = {
+	state: (definition: StateDefinition<Context, Event, Name, Data, nil, Record, Info>) -> State<Context, Event, Name, Data, Record>,
+	withMemory: <Memory>(factory: (context: Context, data: Data?) -> Memory) -> MemoryBuilder<Context, Event, Name, Data, Memory, Record, Info>,
+	tree: (definition: TreeDefinition<Context, Event, Name, Data, Record>) -> Tree<Context, Event, Name, Data, Record, Info>,
 	goTo: (target: Name, data: Data?) -> GoTo<Name, Data>,
 	stay: () -> Stay,
-	new: (tree: Tree<Context, Event, Name, Data, Record>, context: Context, options: MachineOptions<Context, Event, Name, Data, Record>?) -> Machine<Context, Event, Name, Data, Record>,
-	restore: (tree: Tree<Context, Event, Name, Data, Record>, context: Context, snapshot: Snapshot<Name, Data>, options: MachineOptions<Context, Event, Name, Data, Record>?) -> Machine<Context, Event, Name, Data, Record>,
-	group: () -> Group<Context, Event, Name, Data, Record>,
-	parallel: (regions: { [string]: Tree<Context, Event, Name, Data, Record> }, context: Context, options: MachineOptions<Context, Event, Name, Data, Record>?) -> Parallel<Context, Event, Name, Data, Record>,
+	new: (tree: Tree<Context, Event, Name, Data, Record, Info>, context: Context, options: MachineOptions<Context, Event, Name, Data, Record>?) -> Machine<Context, Event, Name, Data, Record, Info>,
+	restore: (tree: Tree<Context, Event, Name, Data, Record, Info>, context: Context, snapshot: Snapshot<Name, Data>, options: MachineOptions<Context, Event, Name, Data, Record>?) -> Machine<Context, Event, Name, Data, Record, Info>,
+	group: () -> Group<Context, Event, Name, Data, Record, Info>,
+	parallel: (regions: { [string]: Tree<Context, Event, Name, Data, Record, Info> }, context: Context, options: MachineOptions<Context, Event, Name, Data, Record>?) -> Parallel<Context, Event, Name, Data, Record, Info>,
 	history: (options: HistoryOptions<Name, Record>?) -> History<Name, Record>,
 }
 ```
@@ -91,6 +95,7 @@ type Setup<Context, Event, Name, Data, Record = nil> = {
 - `Name` — the names of the states, a union of strings. Each name is used once in the whole tree.
 - `Data` — what events and goTos carry, such as a skill's name or a target. `nil` when they carry nothing.
 - `Record` — what a recorded state adds to the [history](/guide/history). `nil` when nothing is recorded.
+- `Info` — the fixed data each state may hold in [`info`](/guide/states#info). Left out or `nil` when no state has it.
 
 [`history`](/guide/history#history) is listed on the History page, [`group`](/guide/groups#group) on the Groups
 page, and [`parallel`](/guide/parallel#parallel) on the Parallel regions page.
@@ -125,7 +130,7 @@ Returns the checked [`State`](/guide/typing#state).
 ```luau
 S.withMemory<Memory>(
 	factory: (context: Context, data: Data?) -> Memory -- Makes the state's memory on each entry
-): MemoryBuilder<Context, Event, Name, Data, Memory, Record>
+): MemoryBuilder<Context, Event, Name, Data, Memory, Record, Info>
 ```
 
 Gives the next state data of its own. `factory` runs each time the state is entered, before `onStart`, and what it
@@ -175,7 +180,7 @@ Checks and freezes the state, as [`state`](#state) does, with the memory factory
 ## tree <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau
-S.tree(definition: TreeDefinition<Context, Event, Name, Data, Record>): Tree<Context, Event, Name, Data, Record>
+S.tree(definition: TreeDefinition<Context, Event, Name, Data, Record>): Tree<Context, Event, Name, Data, Record, Info>
 ```
 
 Checks the whole tree, indexes every state by name, and freezes it. Build it once and share it between every machine.
@@ -238,10 +243,10 @@ on = {
 
 ```luau
 S.new(
-	tree: Tree<Context, Event, Name, Data, Record>, -- The tree to run
+	tree: Tree<Context, Event, Name, Data, Record, Info>, -- The tree to run
 	context: Context, -- The data shared by every state of this machine
 	options: MachineOptions<Context, Event, Name, Data, Record>? -- The start time, hooks, random source, move limit and history
-): Machine<Context, Event, Name, Data, Record>
+): Machine<Context, Event, Name, Data, Record, Info>
 ```
 
 Makes a machine and starts it: it enters the tree's `initial` state and its initial children at once, at
@@ -262,11 +267,11 @@ Returns the started [`Machine`](/guide/machines).
 
 ```luau
 S.restore(
-	tree: Tree<Context, Event, Name, Data, Record>, -- The tree the snapshot was taken from
+	tree: Tree<Context, Event, Name, Data, Record, Info>, -- The tree the snapshot was taken from
 	context: Context, -- The data shared by every state of this machine
 	snapshot: Snapshot<Name, Data>, -- What getSnapshot returned
 	options: MachineOptions<Context, Event, Name, Data, Record>? -- As for new; the snapshot's time and time scale win
-): Machine<Context, Event, Name, Data, Record>
+): Machine<Context, Event, Name, Data, Record, Info>
 ```
 
 Makes a machine that stands where [`getSnapshot`](/guide/machines#getsnapshot) was called: in the same states, with the

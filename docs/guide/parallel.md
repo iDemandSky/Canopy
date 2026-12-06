@@ -84,10 +84,10 @@ as its trace or its path. To process many parallels together, add each region to
 
 ```luau
 S.parallel(
-	regions: { [string]: Tree<Context, Event, Name, Data, Record> }, -- Each region's name and tree
+	regions: { [string]: Tree<Context, Event, Name, Data, Record, Info> }, -- Each region's name and tree
 	context: Context, -- Shared by every region
 	options: MachineOptions<Context, Event, Name, Data, Record>? -- Given to each region's machine
-): Parallel<Context, Event, Name, Data, Record>
+): Parallel<Context, Event, Name, Data, Record, Info>
 ```
 
 Makes one machine per region with [`new`](/guide/setup#new), each from its own tree. The regions are reached in the order
@@ -189,7 +189,7 @@ Returns the tags of every region's active path, sorted, each once, in a new list
 ### getRegion <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau
-parallel:getRegion(regionName: string): Machine<Context, Event, Name, Data, Record>?
+parallel:getRegion(regionName: string): Machine<Context, Event, Name, Data, Record, Info>?
 ```
 
 Returns the machine of the region named `regionName`, or `nil` for a name the parallel does not have.

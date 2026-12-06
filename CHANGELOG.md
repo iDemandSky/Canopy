@@ -3,6 +3,15 @@
 All notable changes to Canopy are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `info` on a state: fixed data such as an animation or a walk speed, shared by every machine of the tree. A state
+  without it takes the `info` of the nearest state holding it. Read it with `machine:getInfo()` or
+  `tree:getInfo(name)`.
+- `Info`, a sixth type for `Canopy.setup` that types each state's `info`. Existing five-type calls keep working.
+
 ## [0.1.0] - 2026-12-06
 
 The first release.
@@ -27,4 +36,5 @@ The first release.
 - `Canopy.isState`, `isTree`, `isGoTo`, `isStay`, `isMachine`, `isHistory`, `isGroup`, `isParallel` and
   `isValidDuration`: check what a value is.
 
+[Unreleased]: https://github.com/iDemandSky/Canopy/compare/v0.1.0...HEAD
 [0.1.0]: https://github.com/iDemandSky/Canopy/releases/tag/v0.1.0

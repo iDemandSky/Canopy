@@ -12,10 +12,10 @@ export type Stay = Types.Stay
 
 export type Duration = Types.Duration
 export type Handler<Context, Name, Data, Memory> = Types.Handler<Context, Name, Data, Memory>
-export type StateDefinition<Context, Event, Name, Data, Memory, Record> = Types.StateDefinition<Context, Event, Name, Data, Memory, Record>
+export type StateDefinition<Context, Event, Name, Data, Memory, Record, Info = nil> = Types.StateDefinition<Context, Event, Name, Data, Memory, Record, Info>
 export type State<Context, Event, Name, Data, Record = nil> = Types.State<Context, Event, Name, Data, Record>
 export type TreeDefinition<Context, Event, Name, Data, Record = nil> = Types.TreeDefinition<Context, Event, Name, Data, Record>
-export type Tree<Context, Event, Name, Data, Record = nil> = Types.Tree<Context, Event, Name, Data, Record>
+export type Tree<Context, Event, Name, Data, Record = nil, Info = nil> = Types.Tree<Context, Event, Name, Data, Record, Info>
 export type Hooks<Context, Event, Name, Data> = Types.Hooks<Context, Event, Name, Data>
 export type HistoryEntry<Name, Record> = Types.HistoryEntry<Name, Record>
 export type HistoryOptions<Name = string, Record = nil> = Types.HistoryOptions<Name, Record>
@@ -24,11 +24,11 @@ export type Snapshot<Name, Data> = Types.Snapshot<Name, Data>
 export type TraceEntry<Event, Name, Data> = Types.TraceEntry<Event, Name, Data>
 export type History<Name, Record> = Types.History<Name, Record>
 export type MachineOptions<Context, Event, Name, Data, Record = nil> = Types.MachineOptions<Context, Event, Name, Data, Record>
-export type Machine<Context, Event, Name, Data, Record = nil> = Types.Machine<Context, Event, Name, Data, Record>
-export type MemoryBuilder<Context, Event, Name, Data, Memory, Record = nil> = Types.MemoryBuilder<Context, Event, Name, Data, Memory, Record>
-export type Setup<Context, Event, Name, Data, Record = nil> = Types.Setup<Context, Event, Name, Data, Record>
-export type Group<Context, Event, Name, Data, Record = nil> = Types.Group<Context, Event, Name, Data, Record>
-export type Parallel<Context, Event, Name, Data, Record = nil> = Types.Parallel<Context, Event, Name, Data, Record>
+export type Machine<Context, Event, Name, Data, Record = nil, Info = nil> = Types.Machine<Context, Event, Name, Data, Record, Info>
+export type MemoryBuilder<Context, Event, Name, Data, Memory, Record = nil, Info = nil> = Types.MemoryBuilder<Context, Event, Name, Data, Memory, Record, Info>
+export type Setup<Context, Event, Name, Data, Record = nil, Info = nil> = Types.Setup<Context, Event, Name, Data, Record, Info>
+export type Group<Context, Event, Name, Data, Record = nil, Info = nil> = Types.Group<Context, Event, Name, Data, Record, Info>
+export type Parallel<Context, Event, Name, Data, Record = nil, Info = nil> = Types.Parallel<Context, Event, Name, Data, Record, Info>
 export type SetupOptions<Event> = Types.SetupOptions<Event>
 export type SendOptions = Types.SendOptions
 
@@ -117,8 +117,10 @@ end
 -- The builders of every setup given no events and no tags, shared.
 const unchecked = makeBuilders(nil)
 
---- The builders for one kind of machine. Give its five types when calling it: `setup<<Context, Event, Name, Data, Record>>()`, with `nil` for `Data` or `Record` when unused. Give `options.events` to have every `on` key checked when the state is built, and `options.tags` to have every tag checked.
-const function setup<Context, Event, Name, Data, Record>(options: SetupOptions<Event>?): Setup<Context, Event, Name, Data, Record>
+--- The builders for one kind of machine. Give its types when calling it: `setup<<Context, Event, Name, Data, Record, Info>>()`, with `nil` for `Data` or `Record` when unused. `Info` may be left out when no state has `info`. Give `options.events` to have every `on` key checked when the state is built, and `options.tags` to have every tag checked.
+const function setup<Context, Event, Name, Data, Record, Info>(
+	options: SetupOptions<Event>?
+): Setup<Context, Event, Name, Data, Record, Info>
 	if options == nil then
 		return unchecked :: any
 	end

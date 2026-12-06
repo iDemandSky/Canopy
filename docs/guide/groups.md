@@ -49,7 +49,7 @@ is [paused, resumed or slowed](/guide/machines#pausing-and-slowing), or has an e
 ### group <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau
-S.group(): Group<Context, Event, Name, Data, Record>
+S.group(): Group<Context, Event, Name, Data, Record, Info>
 ```
 
 Makes an empty group for machines of this setup.
@@ -59,7 +59,7 @@ Makes an empty group for machines of this setup.
 ### add <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau
-group:add(machine: Machine<Context, Event, Name, Data, Record>): ()
+group:add(machine: Machine<Context, Event, Name, Data, Record, Info>): ()
 ```
 
 Adds a machine. A machine is in one group at most. Adding it to its own group again, or adding a stopped machine, does
@@ -73,7 +73,7 @@ nothing.
 ### remove <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau
-group:remove(machine: Machine<Context, Event, Name, Data, Record>): ()
+group:remove(machine: Machine<Context, Event, Name, Data, Record, Info>): ()
 ```
 
 Takes a machine out of the group. A machine that is [stopped](/guide/machines#stop) leaves its group by itself.
@@ -94,7 +94,7 @@ group, add machines or remove them. A machine made due during the call, such as 
 ### has <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau
-group:has(machine: Machine<Context, Event, Name, Data, Record>): boolean
+group:has(machine: Machine<Context, Event, Name, Data, Record, Info>): boolean
 ```
 
 Returns whether `machine` is in the group.
@@ -110,7 +110,7 @@ Returns how many machines are in the group.
 ### getMachines <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau
-group:getMachines(): { Machine<Context, Event, Name, Data, Record> }
+group:getMachines(): { Machine<Context, Event, Name, Data, Record, Info> }
 ```
 
 Returns a new list of the machines in the group, in no particular order.

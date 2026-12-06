@@ -48,6 +48,16 @@ tree:isWithin(name: Name, withinName: Name): boolean
 
 Returns whether `name` is `withinName` or a state inside it. `tree:isWithin("flying", "knockedBack")` is `true`.
 
+### getInfo <Badge type="tip" text="Added in 0.2.0" />
+
+```luau
+tree:getInfo(name: Name): Info?
+```
+
+Returns the [`info`](/guide/states#info) of `name`, or of the nearest state holding it that has one. `nil` when none of
+them has `info`, or for a name the tree does not have. It answers as [`machine:getInfo`](/guide/machines#getinfo) would
+while the machine is in `name`.
+
 ## Checking objects
 
 Each object Canopy builds carries a private identifier, compared by identity, so a hand-written table with the

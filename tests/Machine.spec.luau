@@ -972,6 +972,93 @@ describe(
 )
 
 describe(
+	"info",
+	function()
+		const groundedInfo = {
+			walkSpeed = 16,
+		}
+		const crouchingInfo = {
+			walkSpeed = 8,
+		}
+		const tree = S.tree({
+			initial = "grounded",
+			states = {
+				grounded = S.state({
+					initial = "standing",
+					info = groundedInfo,
+					states = {
+						standing = S.state({}),
+						crouching = S.state({
+							info = crouchingInfo,
+						}),
+					},
+				}),
+				falling = S.state({}),
+			},
+		})
+
+		it(
+			"gives the info of the innermost state, or of the nearest state holding it",
+			function()
+				const machine = S.new(tree, {})
+
+				expect(machine:getInfo()).toBe(groundedInfo)
+
+				machine:goTo("crouching")
+				expect(machine:getInfo()).toBe(crouchingInfo)
+
+				machine:goTo("falling")
+				expect(machine:getInfo()).toBe(nil)
+
+				machine:goTo("standing")
+				machine:stop()
+				expect(machine:getInfo()).toBe(nil)
+			end
+		)
+
+		it(
+			"reads the same info from the tree, without a machine",
+			function()
+				expect(tree:getInfo("grounded")).toBe(groundedInfo)
+				expect(tree:getInfo("standing")).toBe(groundedInfo)
+				expect(tree:getInfo("crouching")).toBe(crouchingInfo)
+				expect(tree:getInfo("falling")).toBe(nil)
+				expect(tree:getInfo("missing")).toBe(nil)
+			end
+		)
+
+		it(
+			"shares one info between every machine of the tree",
+			function()
+				const first = S.new(tree, {})
+				const second = S.new(tree, {})
+
+				expect(first:getInfo()).toBe(second:getInfo())
+			end
+		)
+
+		it(
+			"takes info that is not a table",
+			function()
+				const machine = S.new(
+					S.tree({
+						initial = "a",
+						states = {
+							a = S.state({
+								info = "slash",
+							}),
+						},
+					}),
+					{}
+				)
+
+				expect(machine:getInfo()).toBe("slash")
+			end
+		)
+	end
+)
+
+describe(
 	"canEnter",
 	function()
 		const function makeMachine()
