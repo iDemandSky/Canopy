@@ -55,8 +55,8 @@ const tree = S.tree({
 				windUp = S.state({
 					timeline = {
 						[0.1] = function(context, run)
-							const health: number = context.health
-							const startedAt: number = run.startedAt
+							const _health: number = context.health
+							const _startedAt: number = run.startedAt
 						end,
 					},
 					duration = 0.2,

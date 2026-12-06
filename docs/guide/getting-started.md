@@ -8,7 +8,7 @@ description: Install Canopy and build your first machine.
 Canopy is a hierarchical state machine. You build a tree of states once, then make one machine per owner from it.
 
 ::: warning In development
-Canopy is in early development and has not been published yet. Its API may still change.
+Canopy is in early development. Its API may still change.
 :::
 
 ## Install
