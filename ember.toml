@@ -8,7 +8,8 @@ license = "MIT"
 
 [target]
 environment = "roblox"
-main = "src/init.luau"
+main = "dist/init.luau"
+includes = ["dist", "README.md", "LICENSE", "CHANGELOG.md"]
 
 [indices]
 Wally = "https://github.com/UpliftGames/wally-index"
