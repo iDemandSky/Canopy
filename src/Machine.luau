@@ -476,17 +476,18 @@ const function note(self: Self, entry: TraceEntry)
 	end
 end
 
--- Keeps `event` to try again until `expiresAt`, in place of an earlier copy of it.
+-- Keeps `event` to try again until `expiresAt`. An earlier copy of it takes the new data and expiry, and keeps its place.
 const function keep(self: Self, event: any, data: any, expiresAt: number)
 	const kept = self.buffer or {}
 
 	self.buffer = kept
 
-	for index, entry in kept do
+	for _, entry in kept do
 		if entry.event == event then
-			table.remove(kept, index)
+			entry.data = data
+			entry.expiresAt = expiresAt
 
-			break
+			return
 		end
 	end
 
