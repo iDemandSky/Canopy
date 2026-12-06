@@ -1,0 +1,42 @@
+{
+  "name": "0.1.0-features-again",
+  "version": "0.1.0",
+  "commit": "77ff842",
+  "recordedAt": "2026-12-06",
+  "platform": "win32",
+  "results": {
+    "bench": {
+      "history, move and record": {"median":{"unit":"us","values":[2.122,1.177,1.539]},"fastest":{"unit":"us","values":[1.301,0.971,0.848]}},
+      "history, endsWith three": {"median":{"unit":"us","values":[0.158,0.121,0.114]},"fastest":{"unit":"us","values":[0.136,0.098,0.102]}},
+      "history, getRecords": {"median":{"unit":"us","values":[1.539,1.187,1.304]},"fastest":{"unit":"us","values":[0.927,0.997,0.974]}},
+      "history, getLast": {"median":{"unit":"us","values":[0.185,0.206,0.124]},"fastest":{"unit":"us","values":[0.107,0.122,0.105]}},
+      "create, flat": {"median":{"unit":"us","values":[0.829,0.628,2.072]},"fastest":{"unit":"us","values":[0.655,0.595,0.675]}},
+      "create, nested three deep": {"median":{"unit":"us","values":[1.61,1.174,3.201]},"fastest":{"unit":"us","values":[1.159,1.097,1.176]}},
+      "create, with history": {"median":{"unit":"us","values":[1.677,1.31,3.056]},"fastest":{"unit":"us","values":[1.129,1.02,1.169]}},
+      "process, idle, no duration": {"median":{"unit":"us","values":[0.082,0.059,0.058]},"fastest":{"unit":"us","values":[0.077,0.057,0.053]}},
+      "process, idle, duration not up": {"median":{"unit":"us","values":[0.086,0.058,0.057]},"fastest":{"unit":"us","values":[0.08,0.057,0.052]}},
+      "process, idle, nested three deep": {"median":{"unit":"us","values":[0.086,0.057,0.058]},"fastest":{"unit":"us","values":[0.081,0.057,0.054]}},
+      "process, onProcess that stays": {"median":{"unit":"us","values":[0.244,0.169,0.17]},"fastest":{"unit":"us","values":[0.227,0.159,0.154]}},
+      "process, time up and move": {"median":{"unit":"us","values":[1.185,1.392,0.974]},"fastest":{"unit":"us","values":[0.743,0.853,0.823]}},
+      "send, ignored": {"median":{"unit":"us","values":[0.227,0.245,0.175]},"fastest":{"unit":"us","values":[0.156,0.229,0.168]}},
+      "send, move": {"median":{"unit":"us","values":[0.873,1.359,1.003]},"fastest":{"unit":"us","values":[0.551,0.858,0.683]}},
+      "send, move from three deep": {"median":{"unit":"us","values":[1.317,1.94,1.172]},"fastest":{"unit":"us","values":[0.881,1.005,0.878]}},
+      "send, move into memory": {"median":{"unit":"us","values":[1.271,1.368,0.928]},"fastest":{"unit":"us","values":[0.928,0.785,0.559]}},
+      "goTo, flat": {"median":{"unit":"us","values":[0.913,0.879,0.634]},"fastest":{"unit":"us","values":[0.49,0.55,0.476]}},
+      "goTo, timed state": {"median":{"unit":"us","values":[0.608,0.865,0.619]},"fastest":{"unit":"us","values":[0.486,0.602,0.525]}},
+      "goTo, with every hook": {"median":{"unit":"us","values":[0.715,1.196,1.011]},"fastest":{"unit":"us","values":[0.568,0.691,0.576]}},
+      "query, isIn": {"median":{"unit":"us","values":[0.056,0.058,0.053]},"fastest":{"unit":"us","values":[0.052,0.053,0.046]}},
+      "query, getLeaf": {"median":{"unit":"us","values":[0.06,0.064,0.047]},"fastest":{"unit":"us","values":[0.046,0.057,0.04]}},
+      "query, getPath": {"median":{"unit":"us","values":[0.126,0.108,0.167]},"fastest":{"unit":"us","values":[0.081,0.063,0.157]}},
+      "query, getRun": {"median":{"unit":"us","values":[0.092,0.074,0.059]},"fastest":{"unit":"us","values":[0.083,0.06,0.053]}},
+      "group, process, every machine waiting": {"median":{"unit":"us","values":[0.021,0.011,0.009]},"fastest":{"unit":"us","values":[0.018,0.009,0.009]}},
+      "group, process, every machine due and moving": {"median":{"unit":"us","values":[2.158,1.651,1.519]},"fastest":{"unit":"us","values":[1.56,1.375,1.223]}}
+    },
+    "memory": {
+      "memory, flat machine": {"bytes":{"unit":"bytes","values":[1302,1315,1290]}},
+      "memory, nested machine, three deep": {"bytes":{"unit":"bytes","values":[2018,2007,2018]}},
+      "memory, machine in a state with memory": {"bytes":{"unit":"bytes","values":[1362,1362,1350]}},
+      "memory, machine with a history": {"bytes":{"unit":"bytes","values":[1893,1869,1892]}}
+    }
+  }
+}
