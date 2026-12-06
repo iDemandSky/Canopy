@@ -19,6 +19,8 @@ state.
 - **Timed states and timelines.** Give a state a duration, fixed or a random range, and the machine moves on when it
   runs out. A timeline runs functions at set seconds into a state, such as the frames of an attack.
 - **Memory for each state.** A state can keep data of its own, made fresh on each entry and dropped when it leaves.
+- **Info for each state.** Give a state fixed, typed data such as an animation or a walk speed, and read it from the
+  state the machine is in. An inner state replaces the info of the state that holds it.
 - **Cooldowns, entry conditions and tags.** Keep a state from being entered again too soon or when a check fails, and
   ask about tags such as `canAttack` instead of listing states.
 - **Input buffering.** An event sent with a buffer is kept and tried again until a state takes it or the buffer runs out.
@@ -43,7 +45,7 @@ pesde add idemandsky/canopy
 ```toml
 # wally.toml
 [dependencies]
-Canopy = "idemandsky/canopy@0.1.0"
+Canopy = "idemandsky/canopy@0.2.0"
 ```
 
 ## Example
