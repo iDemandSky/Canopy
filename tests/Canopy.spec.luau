@@ -3,12 +3,12 @@
 const Lest = require("@Lest")
 local describe, it, expect = Lest.describe, Lest.it, Lest.expect
 
-const SuperState = require("../src")
+const Canopy = require("../src")
 
 type Context = { log: { string } }
 
 -- The specs try untyped and hand-written values on purpose, so their setup is typed loosely.
-const S = SuperState.setup<<any, string, string, any, any>>()
+const S = Canopy.setup<<any, string, string, any, any>>()
 
 const function newLogMachine(tree: any, options: any?)
 	const context: Context = {
@@ -161,7 +161,7 @@ describe(
 		)
 
 		it(
-			"refuses a bad duration, and fields that SuperState sets",
+			"refuses a bad duration, and fields that Canopy sets",
 			function()
 				expect(function()
 					S.state({
@@ -208,13 +208,13 @@ describe(
 				const tree = characterTree()
 				const machine = S.new(tree, {})
 
-				expect(SuperState.isState(S.state({}))).toBe(true)
-				expect(SuperState.isTree(tree)).toBe(true)
-				expect(SuperState.isGoTo(S.goTo("free"))).toBe(true)
-				expect(SuperState.isMachine(machine)).toBe(true)
-				expect(SuperState.isState(tree)).toBe(false)
-				expect(SuperState.isTree(machine)).toBe(false)
-				expect(SuperState.isState("free")).toBe(false)
+				expect(Canopy.isState(S.state({}))).toBe(true)
+				expect(Canopy.isTree(tree)).toBe(true)
+				expect(Canopy.isGoTo(S.goTo("free"))).toBe(true)
+				expect(Canopy.isMachine(machine)).toBe(true)
+				expect(Canopy.isState(tree)).toBe(false)
+				expect(Canopy.isTree(machine)).toBe(false)
+				expect(Canopy.isState("free")).toBe(false)
 			end
 		)
 
@@ -227,7 +227,7 @@ describe(
 					_kind = "State",
 				}
 
-				expect(SuperState.isState(copied)).toBe(false)
+				expect(Canopy.isState(copied)).toBe(false)
 
 				expect(function()
 					S.tree({

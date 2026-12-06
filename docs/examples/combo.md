@@ -12,11 +12,11 @@ one before, the next skill comes out in its ultimate form. The [history](/guide/
 ::: code-group
 
 ```luau [ReplicatedStorage/SkillStates.luau]
-const SuperState = require("@SuperState")
+const Canopy = require("@Canopy")
 
 export type Skill = "slash" | "kick" | "burst"
 export type Context = {
-	history: SuperState.History<Name, Skill>,
+	history: Canopy.History<Name, Skill>,
 }
 export type Event = "skillUsed" | "skillEnded"
 export type Name = "free" | "usingSkill" | "ultimate"
@@ -28,10 +28,10 @@ const COMBO: { Skill } = {
 }
 const MAX_GAP = 1
 
-const S = SuperState.setup<<Context, Event, Name, Skill, Skill>>()
+const S = Canopy.setup<<Context, Event, Name, Skill, Skill>>()
 
 -- Whether the last skills are the combo, each started within MAX_GAP seconds of the one before.
-const function isComboReady(history: SuperState.History<Name, Skill>): boolean
+const function isComboReady(history: Canopy.History<Name, Skill>): boolean
 	if not history:endsWith(COMBO) then
 		return false
 	end

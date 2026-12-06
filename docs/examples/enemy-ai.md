@@ -12,7 +12,7 @@ and one [group](/guide/groups) processes them all.
 ::: code-group
 
 ```luau [ServerStorage/EnemyStates.luau]
-const SuperState = require("@SuperState")
+const Canopy = require("@Canopy")
 
 export type Context = {
 	model: Model,
@@ -23,7 +23,7 @@ export type Name = "idle" | "fighting" | "chasing" | "attacking" | "stunned"
 
 const ATTACK_RANGE = 6
 
-const S = SuperState.setup<<Context, Event, Name, Model, nil>>()
+const S = Canopy.setup<<Context, Event, Name, Model, nil>>()
 
 const function distanceTo(context: Context): number
 	const target = context.target

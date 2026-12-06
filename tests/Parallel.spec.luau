@@ -3,10 +3,10 @@
 const Lest = require("@Lest")
 local describe, it, expect = Lest.describe, Lest.it, Lest.expect
 
-const SuperState = require("../src")
+const Canopy = require("../src")
 
 -- Typed loosely, as in the other specs.
-const S = SuperState.setup<<any, string, string, any, any>>()
+const S = Canopy.setup<<any, string, string, any, any>>()
 
 const function makeParallel(context: any?)
 	const movement = S.tree({
@@ -66,7 +66,7 @@ describe(
 			function()
 				const both = makeParallel()
 
-				expect(SuperState.isParallel(both)).toBe(true)
+				expect(Canopy.isParallel(both)).toBe(true)
 				expect(both:getRegionNames()).toEqual({ "combat", "movement" })
 				expect(both:isIn("standing")).toBe(true)
 				expect(both:isIn("ready")).toBe(true)

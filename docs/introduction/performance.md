@@ -99,7 +99,7 @@ garbage collection, so the garbage its moves leave would land in another reading
 
 These are about 120 bytes higher than the recording of 2026-12-05. The same code measured again on 2026-12-06
 (`benchmarks/0.1.0-features-again.json`) reads the same as today's, so the difference comes from the Studio version,
-not from SuperState.
+not from Canopy.
 
 ## Running the benchmarks
 

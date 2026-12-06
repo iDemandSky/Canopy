@@ -95,13 +95,13 @@ of their names. A `history` in `options` is shared, so it records the states of 
 
 | | Cause | Message |
 | --- | --- | --- |
-| <Badge type="danger" text="Error" /> | `regions` is empty, or not a map of names to trees | `SuperState.parallel: 'regions' maps names to trees made with tree.` |
-| <Badge type="danger" text="Error" /> | Two regions have a state with the same name | `SuperState.parallel: the state '<name>' is in the regions '<region>' and '<region>'. A name must be used once across the regions.` |
+| <Badge type="danger" text="Error" /> | `regions` is empty, or not a map of names to trees | `Canopy.parallel: 'regions' maps names to trees made with tree.` |
+| <Badge type="danger" text="Error" /> | Two regions have a state with the same name | `Canopy.parallel: the state '<name>' is in the regions '<region>' and '<region>'. A name must be used once across the regions.` |
 
 ### isParallel <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau
-SuperState.isParallel(value: unknown): boolean
+Canopy.isParallel(value: unknown): boolean
 ```
 
 Returns whether `value` was made by `parallel`.

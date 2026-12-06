@@ -19,7 +19,7 @@ It also shows:
 ::: code-group
 
 ```luau [ReplicatedStorage/CharacterStates.luau]
-const SuperState = require("@SuperState")
+const Canopy = require("@Canopy")
 
 export type Context = {
 	humanoid: Humanoid,
@@ -37,7 +37,7 @@ export type Name =
 	| "wallImpact"
 	| "groundImpact"
 
-const S = SuperState.setup<<Context, Event, Name, string, nil>>({
+const S = Canopy.setup<<Context, Event, Name, string, nil>>({
 	events = {
 		"moveStarted",
 		"moveCancelled",

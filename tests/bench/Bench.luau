@@ -1,5 +1,5 @@
 -- Shared pieces of the benchmarks: the trees they run and the `measure` that times them.
-const SuperState = require("../support/SuperState")
+const Canopy = require("../support/Canopy")
 
 -- Every measurement runs `ROUNDS` rounds over its machines, throws the first round away as a warm-up, and prints the median and the fastest round in microseconds for one call.
 const ROUNDS = 21
@@ -7,7 +7,7 @@ const ROUNDS = 21
 -- How many machines each measurement runs, so the numbers show the cost of many machines in one frame.
 const COUNT = 1000
 
-const S = SuperState.setup()
+const S = Canopy.setup()
 
 -- Two states with no duration, toggled by an event, for the cost of a move without time.
 const flat = S.tree({

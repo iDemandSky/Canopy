@@ -100,7 +100,7 @@ const function warnUnknown(self: Self, target: string)
 
 	if not warned[target] then
 		warned[target] = true
-		report(`SuperState: '{target}' is not in the tree, so the machine stays where it is.`)
+		report(`Canopy: '{target}' is not in the tree, so the machine stays where it is.`)
 	end
 end
 
@@ -129,7 +129,7 @@ const function checkEvent(self: Self, event: any)
 
 	if not warned[event] then
 		warned[event] = true
-		report(`SuperState: '{tostring(event)}' is not one of the events given to setup.`)
+		report(`Canopy: '{tostring(event)}' is not one of the events given to setup.`)
 	end
 end
 
@@ -158,7 +158,7 @@ const function checkTag(self: Self, tag: string)
 
 	if not warned[tag] then
 		warned[tag] = true
-		report(`SuperState: '{tostring(tag)}' is not one of the tags given to setup.`)
+		report(`Canopy: '{tostring(tag)}' is not one of the tags given to setup.`)
 	end
 end
 
@@ -413,7 +413,7 @@ const function handle(self: Self, handler: any, run: Run, data: any, at: number)
 	end
 
 	if not Tree.isGoTo(goTo) then
-		report(`SuperState: a handler of '{run.name}' returned something that is not a goTo or stay.`)
+		report(`Canopy: a handler of '{run.name}' returned something that is not a goTo or stay.`)
 
 		return false, false
 	end
@@ -731,7 +731,7 @@ const function step(self: Self, now: number): boolean
 		end
 
 		if not Tree.isGoTo(goTo) then
-			report(`SuperState: '{run.name}' returned something that is not a goTo or stay from onProcess.`)
+			report(`Canopy: '{run.name}' returned something that is not a goTo or stay from onProcess.`)
 
 			continue
 		end
@@ -837,18 +837,18 @@ const function build(
 	options: Types.MachineOptions<any, any, any, any, any>?
 ): Self
 	if not Tree.isTree(tree) then
-		error(`SuperState.{source}: the tree must be made with tree.`, 4)
+		error(`Canopy.{source}: the tree must be made with tree.`, 4)
 	end
 
 	const given: Types.MachineOptions<any, any, any, any, any> = options or {}
 	const maxMoves = given.maxMoves or DEFAULT_MAX_MOVES
 
 	if type(maxMoves) ~= "number" or maxMoves < 1 then
-		error(`SuperState.{source}: 'maxMoves' must be 1 or more.`, 4)
+		error(`Canopy.{source}: 'maxMoves' must be 1 or more.`, 4)
 	end
 
 	if given.history ~= nil and not History.isHistory(given.history) then
-		error(`SuperState.{source}: 'history' must be made with history.`, 4)
+		error(`Canopy.{source}: 'history' must be made with history.`, 4)
 	end
 
 	-- Only the fields every machine has are in the constructor, because Luau sizes the table for every key listed there, `nil` ones included, and 17 keys would double it. The optional ones are set below when given.
@@ -879,7 +879,7 @@ const function build(
 
 	if given.timeScale ~= nil and given.timeScale ~= 1 then
 		if not isValidScale(given.timeScale) then
-			error(`SuperState.{source}: 'timeScale' must be more than 0.`, 4)
+			error(`Canopy.{source}: 'timeScale' must be more than 0.`, 4)
 		end
 
 		fields.timeScale = given.timeScale
@@ -889,7 +889,7 @@ const function build(
 		const isCount = type(given.trace) == "number"
 
 		if not isCount or given.trace < 1 then
-			error(`SuperState.{source}: 'trace' must be 1 or more.`, 4)
+			error(`Canopy.{source}: 'trace' must be 1 or more.`, 4)
 		end
 
 		fields.traceLimit = given.trace
@@ -963,7 +963,7 @@ function Machine.process(self: Self, now: number): boolean
 		end
 
 		if moves >= self.maxMoves then
-			report(`SuperState: stopped after {moves} moves in one process, at '{table.concat(self.path, " > ")}'.`)
+			report(`Canopy: stopped after {moves} moves in one process, at '{table.concat(self.path, " > ")}'.`)
 
 			break
 		end
@@ -995,7 +995,7 @@ function Machine.send(self: Self, event: any, data: any?, at: number?, options: 
 	const keepFor = if options then options.buffer else nil
 
 	if keepFor ~= nil and not isValidBuffer(keepFor) then
-		error("SuperState: 'buffer' must be seconds, 0 or more.", 2)
+		error("Canopy: 'buffer' must be seconds, 0 or more.", 2)
 	end
 
 	if self.hasStopped then
@@ -1159,7 +1159,7 @@ end
 
 function Machine.setTimeScale(self: Self, scale: number, at: number?)
 	if not isValidScale(scale) then
-		error("SuperState: the time scale must be more than 0.", 2)
+		error("Canopy: the time scale must be more than 0.", 2)
 	end
 
 	const previous = self.timeScale or 1
@@ -1352,7 +1352,7 @@ end
 
 -- Errors with `message` about a snapshot that cannot be restored, at the caller of `restore` (through `checkSnapshot`, `Machine.restore` and the builder).
 const function refuseSnapshot(message: string): never
-	error(`SuperState.restore: {message}`, 5)
+	error(`Canopy.restore: {message}`, 5)
 end
 
 -- Checks that `snapshot` describes a machine of `tree`, before anything is made from it.

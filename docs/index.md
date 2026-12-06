@@ -3,7 +3,7 @@
 layout: home
 
 hero:
-  name: SuperState
+  name: Canopy
   text: A hierarchical state machine for Roblox.
   tagline: Nested states, timed states, and events that pass outwards from the innermost state.
   actions:
@@ -11,7 +11,7 @@ hero:
       text: Get started
       link: /guide/getting-started
     - theme: alt
-      text: Why SuperState
+      text: Why Canopy
       link: /introduction/why
 
 features:

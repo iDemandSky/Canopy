@@ -16,14 +16,14 @@ The examples on this page use this setup. `Data` is `Skill`, the skill each even
 ::: code-group
 
 ```luau [ReplicatedStorage/SkillStates.luau]
-const SuperState = require("@SuperState")
+const Canopy = require("@Canopy")
 
 type Skill = "slash" | "kick" | "burst"
-type Context = { history: SuperState.History<Name, Skill> }
+type Context = { history: Canopy.History<Name, Skill> }
 type Event = "skillUsed" | "skillEnded"
 type Name = "free" | "usingSkill" | "ultimate"
 
-const S = SuperState.setup<<Context, Event, Name, Skill, Skill>>()
+const S = Canopy.setup<<Context, Event, Name, Skill, Skill>>()
 ```
 
 :::
@@ -87,9 +87,9 @@ state is left.
 
 | | Cause | Message |
 | --- | --- | --- |
-| <Badge type="danger" text="Error" /> | `limit` is less than 1 | `SuperState.history: 'limit' must be 1 or more.` |
-| <Badge type="danger" text="Error" /> | `entries` is not a table | `SuperState.history: 'entries' must be a list of entries.` |
-| <Badge type="danger" text="Error" /> | An entry has no number `enteredAt` | `SuperState.history: each of 'entries' needs a number 'enteredAt'.` |
+| <Badge type="danger" text="Error" /> | `limit` is less than 1 | `Canopy.history: 'limit' must be 1 or more.` |
+| <Badge type="danger" text="Error" /> | `entries` is not a table | `Canopy.history: 'entries' must be a list of entries.` |
+| <Badge type="danger" text="Error" /> | An entry has no number `enteredAt` | `Canopy.history: each of 'entries' needs a number 'enteredAt'.` |
 
 
 ::: code-group

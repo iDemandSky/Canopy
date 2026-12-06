@@ -14,13 +14,13 @@ The examples on this page use this setup:
 ::: code-group
 
 ```luau [ReplicatedStorage/EnemyStates.luau]
-const SuperState = require("@SuperState")
+const Canopy = require("@Canopy")
 
 type Context = { model: Model, target: Model? }
 type Event = "spotted" | "lost" | "hit"
 type Name = "idle" | "fighting" | "chasing" | "attacking" | "stunned"
 
-const S = SuperState.setup<<Context, Event, Name, Model, nil>>()
+const S = Canopy.setup<<Context, Event, Name, Model, nil>>()
 ```
 
 :::
@@ -191,7 +191,7 @@ const slash = S.state({
 
 | | Cause | Message |
 | --- | --- | --- |
-| <Badge type="danger" text="Error" /> | A key of `timeline` is not a number of 0 or more, or a value is not a function | `SuperState.state: 'timeline' maps seconds (0 or more) to functions.` |
+| <Badge type="danger" text="Error" /> | A key of `timeline` is not a number of 0 or more, or a value is not a function | `Canopy.state: 'timeline' maps seconds (0 or more) to functions.` |
 
 ## Remembering a child
 
@@ -287,7 +287,7 @@ const attacking = S.state({
 
 | | Cause | Message |
 | --- | --- | --- |
-| <Badge type="danger" text="Error" /> | `canEnter` is not a function | `SuperState.state: 'canEnter' must be a function.` |
+| <Badge type="danger" text="Error" /> | `canEnter` is not a function | `Canopy.state: 'canEnter' must be a function.` |
 
 ## Tags
 
@@ -330,8 +330,8 @@ checked when it is built, and `hasTag` warn about a tag outside the list.
 
 | | Cause | Message |
 | --- | --- | --- |
-| <Badge type="danger" text="Error" /> | `tags` holds something that is not a string | `SuperState.state: 'tags' must be a list of tag names.` |
-| <Badge type="danger" text="Error" /> | `tags` holds a tag not in the setup's `tags` | `SuperState.state: '<tag>' is not one of the tags given to setup.` |
+| <Badge type="danger" text="Error" /> | `tags` holds something that is not a string | `Canopy.state: 'tags' must be a list of tag names.` |
+| <Badge type="danger" text="Error" /> | `tags` holds a tag not in the setup's `tags` | `Canopy.state: '<tag>' is not one of the tags given to setup.` |
 
 ## Memory
 

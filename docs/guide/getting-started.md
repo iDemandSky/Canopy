@@ -1,33 +1,33 @@
 ---
 title: Getting started
-description: Install SuperState and build your first machine.
+description: Install Canopy and build your first machine.
 ---
 
 # Getting started
 
-SuperState is a hierarchical state machine. You build a tree of states once, then make one machine per owner from it.
+Canopy is a hierarchical state machine. You build a tree of states once, then make one machine per owner from it.
 
 ::: warning In development
-SuperState is in early development and has not been published yet. Its API may still change.
+Canopy is in early development and has not been published yet. Its API may still change.
 :::
 
 ## Install
 
-SuperState is one package, on Ember, pesde, and Wally.
+Canopy is one package, on Ember, pesde, and Wally.
 
 ::: code-group
 
 ```sh [Ember]
-embr add idemandsky/superstate
+embr add idemandsky/canopy
 ```
 
 ```sh [pesde]
-pesde add idemandsky/superstate
+pesde add idemandsky/canopy
 ```
 
 ```toml [wally.toml]
 [dependencies]
-SuperState = "idemandsky/superstate@0.1.0"
+Canopy = "idemandsky/canopy@0.1.0"
 ```
 
 :::
@@ -37,7 +37,7 @@ SuperState = "idemandsky/superstate@0.1.0"
 ::: code-group
 
 ```luau [ReplicatedStorage/CharacterStates.luau]
-const SuperState = require("@SuperState")
+const Canopy = require("@Canopy")
 ```
 
 :::
@@ -52,13 +52,13 @@ then checked against these types.
 ::: code-group
 
 ```luau [ReplicatedStorage/CharacterStates.luau]
-const SuperState = require("@SuperState")
+const Canopy = require("@Canopy")
 
 export type Context = { health: number }
 export type Event = "knockedBack" | "landed"
 export type Name = "free" | "knockedBack" | "flying" | "groundImpact"
 
-const S = SuperState.setup<<Context, Event, Name, nil, nil>>()
+const S = Canopy.setup<<Context, Event, Name, nil, nil>>()
 ```
 
 :::

@@ -65,7 +65,7 @@ With `options.buffer`, an event no state takes is kept for that many seconds and
 
 | | Cause | Message |
 | --- | --- | --- |
-| <Badge type="danger" text="Error" /> | `options.buffer` is not a number of 0 or more | `SuperState: 'buffer' must be seconds, 0 or more.` |
+| <Badge type="danger" text="Error" /> | `options.buffer` is not a number of 0 or more | `Canopy: 'buffer' must be seconds, 0 or more.` |
 
 ### Buffering input
 
@@ -132,9 +132,9 @@ Returns whether the machine moved. A machine that is moving or stopped returns `
 
 | | Cause | Message |
 | --- | --- | --- |
-| <Badge type="warning" text="Warning" /> | `maxMoves` moves were made in one call | `SuperState: stopped after <moves> moves in one process, at '<path>'.` |
-| <Badge type="warning" text="Warning" /> | `onProcess` returned something that is not a `goTo` or `stay` | `SuperState: '<name>' returned something that is not a goTo or stay from onProcess.` |
-| <Badge type="warning" text="Warning" /> | A handler function returned something that is not a `goTo` or `stay` | `SuperState: a handler of '<name>' returned something that is not a goTo or stay.` |
+| <Badge type="warning" text="Warning" /> | `maxMoves` moves were made in one call | `Canopy: stopped after <moves> moves in one process, at '<path>'.` |
+| <Badge type="warning" text="Warning" /> | `onProcess` returned something that is not a `goTo` or `stay` | `Canopy: '<name>' returned something that is not a goTo or stay from onProcess.` |
+| <Badge type="warning" text="Warning" /> | A handler function returned something that is not a `goTo` or `stay` | `Canopy: a handler of '<name>' returned something that is not a goTo or stay.` |
 
 ### goTo <Badge type="tip" text="Added in 0.1.0" />
 
@@ -153,7 +153,7 @@ whether the tree has `target`.
 
 | | Cause | Message |
 | --- | --- | --- |
-| <Badge type="warning" text="Warning" /> | The tree has no state named `target` (once per tree and name) | `SuperState: '<target>' is not in the tree, so the machine stays where it is.` |
+| <Badge type="warning" text="Warning" /> | The tree has no state named `target` (once per tree and name) | `Canopy: '<target>' is not in the tree, so the machine stays where it is.` |
 
 ### resetCooldown <Badge type="tip" text="Added in 0.1.0" />
 
@@ -230,7 +230,7 @@ a paused machine to change the time left that `resume` will start from.
 
 | | Cause | Message |
 | --- | --- | --- |
-| <Badge type="danger" text="Error" /> | `scale` is not more than 0, or is `math.huge` | `SuperState: the time scale must be more than 0.` |
+| <Badge type="danger" text="Error" /> | `scale` is not more than 0, or is `math.huge` | `Canopy: the time scale must be more than 0.` |
 
 ### getTimeScale <Badge type="tip" text="Added in 0.1.0" />
 
@@ -260,7 +260,7 @@ Returns whether a state on the active path has `tag` in its [`tags`](/guide/stat
 
 | | Cause | Message |
 | --- | --- | --- |
-| <Badge type="warning" text="Warning" /> | `tag` is not in the setup's `tags` (once per tree and tag) | `SuperState: '<tag>' is not one of the tags given to setup.` |
+| <Badge type="warning" text="Warning" /> | `tag` is not in the setup's `tags` (once per tree and tag) | `Canopy: '<tag>' is not one of the tags given to setup.` |
 
 ### getTags <Badge type="tip" text="Added in 0.1.0" />
 

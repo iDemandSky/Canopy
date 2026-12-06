@@ -3,7 +3,7 @@ const ReplicatedStorage = game:GetService("ReplicatedStorage")
 const RunService = game:GetService("RunService")
 
 -- An instance require, because Larvae only processes `src/`, so a string alias here would not resolve in Studio. The type checker cannot follow it, so this dev-only story is typed loosely.
-const SuperState: any = require(ReplicatedStorage:WaitForChild("SuperState"))
+const Canopy: any = require(ReplicatedStorage:WaitForChild("Canopy"))
 
 type Event = "moveStarted" | "phaseEnded" | "moveCancelled" | "knockedBack" | "hitWall" | "landed"
 type Name =
@@ -26,7 +26,7 @@ const EVENTS: { Event } = {
 	"landed",
 }
 
-const S = SuperState.setup({
+const S = Canopy.setup({
 	events = EVENTS,
 })
 

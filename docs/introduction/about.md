@@ -1,16 +1,16 @@
 ---
-title: SuperState
-description: What SuperState is, how it works, and what it gives you.
+title: Canopy
+description: What Canopy is, how it works, and what it gives you.
 ---
 
-# SuperState
+# Canopy
 
-SuperState is a hierarchical state machine for Roblox, written in Luau. A state can hold child states, and a parent
+Canopy is a hierarchical state machine for Roblox, written in Luau. A state can hold child states, and a parent
 state is called a **superstate**. `knockedBack` can be the superstate of `flying` and `groundImpact`, so an event that
 `flying` does not handle, such as being knocked back again, is handled once by `knockedBack` for all of its children.
 
 ::: warning In development
-SuperState is in early development and has not been published yet. Its API may still change.
+Canopy is in early development and has not been published yet. Its API may still change.
 :::
 
 ## How it works
@@ -39,7 +39,7 @@ SuperState is in early development and has not been published yet. Its API may s
 - **Clear moves.** A move leaves only the states the current and target paths don't share, and enters down to the
   target and its initial children, with a hook for each step. See [How a machine moves](/guide/machines#how-a-machine-moves).
 - **Checked definitions.** A tree raises an error for a name used twice, a parent with no initial child, or a handler
-  that leads to a state the tree does not have. Each object SuperState builds carries a private identifier, so a
+  that leads to a state the tree does not have. Each object Canopy builds carries a private identifier, so a
   hand-written table cannot pass as one.
 - **No clock and no side effects.** A machine reads no clock and writes nothing outside itself. You pass the time, so a
   test can step it to any moment.
@@ -60,5 +60,5 @@ A machine keeps the time its next duration ends, so a machine that is waiting co
 group goes further and only runs the machines that have something to do. See [Performance](/introduction/performance) for every
 measurement and how to run them yourself.
 
-Continue with the [Getting started](/guide/getting-started) guide, or read [Why SuperState](/introduction/why) for the
+Continue with the [Getting started](/guide/getting-started) guide, or read [Why Canopy](/introduction/why) for the
 reasons behind it.

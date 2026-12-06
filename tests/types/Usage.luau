@@ -1,11 +1,11 @@
 --!strict
-const SuperState = require("../../src")
+const Canopy = require("../../src")
 
 type Context = { health: number }
 type Event = "knockedBack" | "landed" | "moveStarted"
 type Name = "free" | "usingMove" | "windUp" | "active" | "knockedBack" | "flying"
 
-const S = SuperState.setup<<Context, Event, Name, Model, nil>>({
+const S = Canopy.setup<<Context, Event, Name, Model, nil>>({
 	events = {
 		"knockedBack",
 		"landed",
@@ -115,7 +115,7 @@ const both = S.parallel(
 	}
 )
 const _isFree: boolean = both:isIn("free")
-const _region: SuperState.Machine<Context, Event, Name, Model, nil>? = both:getRegion("body")
+const _region: Canopy.Machine<Context, Event, Name, Model, nil>? = both:getRegion("body")
 machine:goTo("free")
 
 const leaf: Name? = machine:getLeaf()

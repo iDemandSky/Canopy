@@ -1,24 +1,24 @@
 ---
 title: Typing
-description: What the analyzer checks, and the types SuperState exports.
+description: What the analyzer checks, and the types Canopy exports.
 outline: [2, 3]
 ---
 
 # Typing
 
-SuperState is built for the Luau analyzer. Give [`setup`](/guide/setup#setup) its types, and every state, tree and machine
+Canopy is built for the Luau analyzer. Give [`setup`](/guide/setup#setup) its types, and every state, tree and machine
 built from it is checked:
 
 ::: code-group
 
 ```luau [ReplicatedStorage/CharacterStates.luau]
-const SuperState = require("@SuperState")
+const Canopy = require("@Canopy")
 
 type Context = { health: number }
 type Event = "knockedBack" | "landed"
 type Name = "free" | "knockedBack" | "flying" | "groundImpact"
 
-const S = SuperState.setup<<Context, Event, Name, nil, nil>>()
+const S = Canopy.setup<<Context, Event, Name, nil, nil>>()
 ```
 
 :::
@@ -51,7 +51,7 @@ checker checks the list against `Event`, and `S.state` errors on any `on` key th
 builds the tree loads.
 
 ```luau
-const S = SuperState.setup<<Context, Event, Name, Data, nil>>({
+const S = Canopy.setup<<Context, Event, Name, Data, nil>>({
 	events = {
 		"knockedBack",
 		"landed",
@@ -150,7 +150,7 @@ type State<Context, Event, Name, Data, Record = nil> = {
 ```
 
 A checked state, made with [`S.state`](/guide/setup#state) or [`S.withMemory`](/guide/setup#withmemory). Only
-SuperState reads its fields, so its type shows only the `identifier` that SuperState sets. A hand-written table has no
+Canopy reads its fields, so its type shows only the `identifier` that Canopy sets. A hand-written table has no
 identifier, so it does not type-check as a state.
 
 ### Other types

@@ -2,9 +2,9 @@ import { defineConfig } from 'vitepress'
 
 // https://vitepress.dev/reference/site-config
 export default defineConfig({
-  title: "SuperState",
+  title: "Canopy",
   description: "A hierarchical state machine for Roblox (Luau).",
-  base: '/SuperState/',
+  base: '/Canopy/',
   themeConfig: {
     // https://vitepress.dev/reference/default-theme-config
     nav: [
@@ -18,7 +18,7 @@ export default defineConfig({
         text: 'Introduction',
         items: [
           { text: 'About', link: '/introduction/about' },
-          { text: 'Why SuperState', link: '/introduction/why' },
+          { text: 'Why Canopy', link: '/introduction/why' },
           { text: 'Performance', link: '/introduction/performance' }
         ]
       },
@@ -54,7 +54,7 @@ export default defineConfig({
     ],
 
     socialLinks: [
-      { icon: 'github', link: 'https://github.com/iDemandSky/SuperState' }
+      { icon: 'github', link: 'https://github.com/iDemandSky/Canopy' }
     ]
   }
 })

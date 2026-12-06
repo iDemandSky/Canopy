@@ -14,13 +14,13 @@ The examples on this page start like this:
 ::: code-group
 
 ```luau [ReplicatedStorage/EnemyStates.luau]
-const SuperState = require("@SuperState")
+const Canopy = require("@Canopy")
 
 type Context = { model: Model, target: Model? }
 type Event = "spotted" | "lost" | "hit"
 type Name = "idle" | "fighting" | "chasing" | "attacking" | "stunned"
 
-const S = SuperState.setup<<Context, Event, Name, Model, nil>>()
+const S = Canopy.setup<<Context, Event, Name, Model, nil>>()
 ```
 
 :::
@@ -28,7 +28,7 @@ const S = SuperState.setup<<Context, Event, Name, Model, nil>>()
 ## setup <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau
-SuperState.setup<<Context, Event, Name, Data, Record>>(
+Canopy.setup<<Context, Event, Name, Data, Record>>(
 	options: SetupOptions<Event>? -- Every event and tag, to check the keys of each `on` table and each state's tags
 ): Setup<Context, Event, Name, Data, Record>
 ```
@@ -47,7 +47,7 @@ use them: a type left out is not checked.
 ::: code-group
 
 ```luau [ReplicatedStorage/CharacterStates.luau]
-const S = SuperState.setup<<Context, Event, Name, Data, nil>>({
+const S = Canopy.setup<<Context, Event, Name, Data, nil>>({
 	events = {
 		"knockedBack",
 		"landed",
@@ -64,10 +64,10 @@ const S = SuperState.setup<<Context, Event, Name, Data, nil>>({
 
 | | Cause | Message |
 | --- | --- | --- |
-| <Badge type="danger" text="Error" /> | `options.events` holds something that is not a string | `SuperState.setup: 'events' must be a list of the events' names.` |
-| <Badge type="danger" text="Error" /> | `options.tags` holds something that is not a string | `SuperState.setup: 'tags' must be a list of the tags' names.` |
-| <Badge type="danger" text="Error" /> | A state's `on` has a key not in `options.events` (from `state` and `withMemory`) | `SuperState.state: '<event>' is not one of the events given to setup.` |
-| <Badge type="warning" text="Warning" /> | `send` was given an event not in `options.events` that no state handled (once per tree and event) | `SuperState: '<event>' is not one of the events given to setup.` |
+| <Badge type="danger" text="Error" /> | `options.events` holds something that is not a string | `Canopy.setup: 'events' must be a list of the events' names.` |
+| <Badge type="danger" text="Error" /> | `options.tags` holds something that is not a string | `Canopy.setup: 'tags' must be a list of the tags' names.` |
+| <Badge type="danger" text="Error" /> | A state's `on` has a key not in `options.events` (from `state` and `withMemory`) | `Canopy.state: '<event>' is not one of the events given to setup.` |
+| <Badge type="warning" text="Warning" /> | `send` was given an event not in `options.events` that no state handled (once per tree and event) | `Canopy: '<event>' is not one of the events given to setup.` |
 
 ### Setup type <Badge type="tip" text="Added in 0.1.0" />
 
@@ -111,14 +111,14 @@ Returns the checked [`State`](/guide/typing#state).
 
 | | Cause | Message |
 | --- | --- | --- |
-| <Badge type="danger" text="Error" /> | `definition` is not a table | `SuperState.state: a state is a table.` |
-| <Badge type="danger" text="Error" /> | `states`, `on`, `onStart`, `onProcess`, `onEnd` or `record` has the wrong type | `SuperState.state: '<field>' must be a <type>.` |
-| <Badge type="danger" text="Error" /> | `initial` is not a string | `SuperState.state: 'initial' must be a state's name.` |
-| <Badge type="danger" text="Error" /> | `duration` is negative, or a `{ min, max }` with `min > max` | `SuperState.state: 'duration' must be seconds (0 or more) or { min, max }.` |
-| <Badge type="danger" text="Error" /> | `onTimeUp` is not a name or a function | `SuperState.state: 'onTimeUp' must be a state's name or a function.` |
-| <Badge type="danger" text="Error" /> | `definition` sets `identifier`, `memory` or `cues` | `SuperState.state: 'identifier', 'memory' and 'cues' are set by SuperState. Use withMemory for a state's memory.` |
-| <Badge type="danger" text="Error" /> | An entry of `on` is not a name mapped to a name or a function | `SuperState.state: 'on' maps an event's name to a state's name or a function.` |
-| <Badge type="danger" text="Error" /> | A child in `states` was not made with `state` | `SuperState.state: 'states' maps names to states made with state.` |
+| <Badge type="danger" text="Error" /> | `definition` is not a table | `Canopy.state: a state is a table.` |
+| <Badge type="danger" text="Error" /> | `states`, `on`, `onStart`, `onProcess`, `onEnd` or `record` has the wrong type | `Canopy.state: '<field>' must be a <type>.` |
+| <Badge type="danger" text="Error" /> | `initial` is not a string | `Canopy.state: 'initial' must be a state's name.` |
+| <Badge type="danger" text="Error" /> | `duration` is negative, or a `{ min, max }` with `min > max` | `Canopy.state: 'duration' must be seconds (0 or more) or { min, max }.` |
+| <Badge type="danger" text="Error" /> | `onTimeUp` is not a name or a function | `Canopy.state: 'onTimeUp' must be a state's name or a function.` |
+| <Badge type="danger" text="Error" /> | `definition` sets `identifier`, `memory` or `cues` | `Canopy.state: 'identifier', 'memory' and 'cues' are set by Canopy. Use withMemory for a state's memory.` |
+| <Badge type="danger" text="Error" /> | An entry of `on` is not a name mapped to a name or a function | `Canopy.state: 'on' maps an event's name to a state's name or a function.` |
+| <Badge type="danger" text="Error" /> | A child in `states` was not made with `state` | `Canopy.state: 'states' maps names to states made with state.` |
 
 ## withMemory <Badge type="tip" text="Added in 0.1.0" />
 
@@ -142,7 +142,7 @@ Returns a [`MemoryBuilder`](#memorybuilder), whose `state` method builds the sta
 
 | | Cause | Message |
 | --- | --- | --- |
-| <Badge type="danger" text="Error" /> | `factory` is not a function | `SuperState.withMemory: the memory factory must be a function.` |
+| <Badge type="danger" text="Error" /> | `factory` is not a function | `Canopy.withMemory: the memory factory must be a function.` |
 
 ::: code-group
 
@@ -188,13 +188,13 @@ Returns the checked [`Tree`](/guide/trees).
 
 | | Cause | Message |
 | --- | --- | --- |
-| <Badge type="danger" text="Error" /> | `definition` is not a table with a `states` table | `SuperState.tree: a tree is { initial, states }.` |
-| <Badge type="danger" text="Error" /> | An outermost state was not made with `state` | `SuperState.tree: 'states' maps names to states made with state.` |
-| <Badge type="danger" text="Error" /> | A name is used twice anywhere in the tree | `SuperState.tree: the state '<name>' is used twice. A name must be used once in the whole tree.` |
-| <Badge type="danger" text="Error" /> | `initial` is not one of the outermost states | `SuperState.tree: 'initial' must be one of the outermost states.` |
-| <Badge type="danger" text="Error" /> | A state with children has no `initial`, or one that is not a child | `SuperState.tree: the state '<name>' holds other states and needs an 'initial' that is one of them.` |
-| <Badge type="danger" text="Error" /> | A state has an `initial` but no children | `SuperState.tree: the state '<name>' has an 'initial' but holds no states.` |
-| <Badge type="danger" text="Error" /> | A handler in `on` or `onTimeUp` names a state the tree does not have | `SuperState.tree: the state '<name>' goes to '<target>' on <event>, which is not in the tree.` |
+| <Badge type="danger" text="Error" /> | `definition` is not a table with a `states` table | `Canopy.tree: a tree is { initial, states }.` |
+| <Badge type="danger" text="Error" /> | An outermost state was not made with `state` | `Canopy.tree: 'states' maps names to states made with state.` |
+| <Badge type="danger" text="Error" /> | A name is used twice anywhere in the tree | `Canopy.tree: the state '<name>' is used twice. A name must be used once in the whole tree.` |
+| <Badge type="danger" text="Error" /> | `initial` is not one of the outermost states | `Canopy.tree: 'initial' must be one of the outermost states.` |
+| <Badge type="danger" text="Error" /> | A state with children has no `initial`, or one that is not a child | `Canopy.tree: the state '<name>' holds other states and needs an 'initial' that is one of them.` |
+| <Badge type="danger" text="Error" /> | A state has an `initial` but no children | `Canopy.tree: the state '<name>' has an 'initial' but holds no states.` |
+| <Badge type="danger" text="Error" /> | A handler in `on` or `onTimeUp` names a state the tree does not have | `Canopy.tree: the state '<name>' goes to '<target>' on <event>, which is not in the tree.` |
 
 ## goTo <Badge type="tip" text="Added in 0.1.0" />
 
@@ -210,7 +210,7 @@ Return [`stay`](#stay) to take an event without moving, or `nil` to pass it on t
 
 | | Cause | Message |
 | --- | --- | --- |
-| <Badge type="danger" text="Error" /> | `target` is not a string | `SuperState.goTo: the target is a state's name.` |
+| <Badge type="danger" text="Error" /> | `target` is not a string | `Canopy.goTo: the target is a state's name.` |
 
 ## stay <Badge type="tip" text="Added in 0.1.0" />
 
@@ -251,11 +251,11 @@ Returns the started [`Machine`](/guide/machines).
 
 | | Cause | Message |
 | --- | --- | --- |
-| <Badge type="danger" text="Error" /> | `tree` was not made with `tree` | `SuperState.new: the tree must be made with tree.` |
-| <Badge type="danger" text="Error" /> | `options.maxMoves` is less than 1 | `SuperState.new: 'maxMoves' must be 1 or more.` |
-| <Badge type="danger" text="Error" /> | `options.history` was not made with `history` | `SuperState.new: 'history' must be made with history.` |
-| <Badge type="danger" text="Error" /> | `options.timeScale` is not more than 0 | `SuperState.new: 'timeScale' must be more than 0.` |
-| <Badge type="danger" text="Error" /> | `options.trace` is less than 1 | `SuperState.new: 'trace' must be 1 or more.` |
+| <Badge type="danger" text="Error" /> | `tree` was not made with `tree` | `Canopy.new: the tree must be made with tree.` |
+| <Badge type="danger" text="Error" /> | `options.maxMoves` is less than 1 | `Canopy.new: 'maxMoves' must be 1 or more.` |
+| <Badge type="danger" text="Error" /> | `options.history` was not made with `history` | `Canopy.new: 'history' must be made with history.` |
+| <Badge type="danger" text="Error" /> | `options.timeScale` is not more than 0 | `Canopy.new: 'timeScale' must be more than 0.` |
+| <Badge type="danger" text="Error" /> | `options.trace` is less than 1 | `Canopy.new: 'trace' must be 1 or more.` |
 
 
 ## restore <Badge type="tip" text="Added in 0.1.0" />
@@ -278,13 +278,13 @@ The snapshot is checked against the tree first. See [Snapshots](/guide/machines#
 
 | | Cause | Message |
 | --- | --- | --- |
-| <Badge type="danger" text="Error" /> | `snapshot` is not a table with `runs` | `SuperState.restore: the snapshot must be made by getSnapshot.` |
-| <Badge type="danger" text="Error" /> | `snapshot.runs` is empty | `SuperState.restore: the snapshot has no states, which a stopped machine gives.` |
-| <Badge type="danger" text="Error" /> | A run's state is not at that depth, or not under the run before it | `SuperState.restore: '<name>' is not where the snapshot puts it in the tree.` |
-| <Badge type="danger" text="Error" /> | A run's `cue` is not a cue of its state's timeline, or its `cueAt` is not a number | `SuperState.restore: the run of '<name>' has a cue its state's timeline does not have.` |
-| <Badge type="danger" text="Error" /> | The last run's state has children | `SuperState.restore: the snapshot ends at '<name>', which holds other states.` |
-| <Badge type="danger" text="Error" /> | A cooldown or remembered child names a state the tree does not hold there | `SuperState.restore: the snapshot has a cooldown for '<name>', which is not in the tree.` |
+| <Badge type="danger" text="Error" /> | `snapshot` is not a table with `runs` | `Canopy.restore: the snapshot must be made by getSnapshot.` |
+| <Badge type="danger" text="Error" /> | `snapshot.runs` is empty | `Canopy.restore: the snapshot has no states, which a stopped machine gives.` |
+| <Badge type="danger" text="Error" /> | A run's state is not at that depth, or not under the run before it | `Canopy.restore: '<name>' is not where the snapshot puts it in the tree.` |
+| <Badge type="danger" text="Error" /> | A run's `cue` is not a cue of its state's timeline, or its `cueAt` is not a number | `Canopy.restore: the run of '<name>' has a cue its state's timeline does not have.` |
+| <Badge type="danger" text="Error" /> | The last run's state has children | `Canopy.restore: the snapshot ends at '<name>', which holds other states.` |
+| <Badge type="danger" text="Error" /> | A cooldown or remembered child names a state the tree does not hold there | `Canopy.restore: the snapshot has a cooldown for '<name>', which is not in the tree.` |
 
-The errors of [`new`](#new) apply to `tree` and `options` as well, with `SuperState.restore` in place of
-`SuperState.new`.
+The errors of [`new`](#new) apply to `tree` and `options` as well, with `Canopy.restore` in place of
+`Canopy.new`.
 

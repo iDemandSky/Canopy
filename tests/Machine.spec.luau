@@ -3,10 +3,10 @@
 const Lest = require("@Lest")
 local describe, it, expect = Lest.describe, Lest.it, Lest.expect
 
-const SuperState = require("../src")
+const Canopy = require("../src")
 
 -- The specs try untyped and hand-written values on purpose, so their setup is typed loosely.
-const S = SuperState.setup<<any, string, string, any, any>>()
+const S = Canopy.setup<<any, string, string, any, any>>()
 
 describe(
 	"canSend",
@@ -732,7 +732,7 @@ describe(
 describe(
 	"setup events",
 	function()
-		const Checked = SuperState.setup<<any, string, string, any, any>>({
+		const Checked = Canopy.setup<<any, string, string, any, any>>({
 			events = {
 				"landed",
 				"jumped",
@@ -783,7 +783,7 @@ describe(
 			"errors on events that are not names",
 			function()
 				expect(function()
-					SuperState.setup<<any, any, string, any, any>>({
+					Canopy.setup<<any, any, string, any, any>>({
 						events = {
 							5,
 						},
@@ -836,7 +836,7 @@ describe(
 				expect(used).toBe(1)
 				expect(machine:getLeaf()).toBe("inner")
 				expect(machine:getTrace()[1].handledBy).toBe("inner")
-				expect(SuperState.isStay(S.stay())).toBe(true)
+				expect(Canopy.isStay(S.stay())).toBe(true)
 			end
 		)
 
@@ -929,7 +929,7 @@ describe(
 		it(
 			"checks tags against the tags given to setup",
 			function()
-				const Checked = SuperState.setup<<any, string, string, any, any>>({
+				const Checked = Canopy.setup<<any, string, string, any, any>>({
 					events = {},
 					tags = { "canMove" },
 				})
@@ -961,7 +961,7 @@ describe(
 			"errors on tags given to setup that are not names",
 			function()
 				expect(function()
-					SuperState.setup<<any, any, string, any, any>>({
+					Canopy.setup<<any, any, string, any, any>>({
 						events = {},
 						tags = { 5 } :: any,
 					})

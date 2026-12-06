@@ -1,4 +1,4 @@
---- The identifiers that mark each object SuperState builds. Each is a private value, compared by identity, so a hand-written table cannot pass as a built object.
+--- The identifiers that mark each object Canopy builds. Each is a private value, compared by identity, so a hand-written table cannot pass as a built object.
 export type StateIdentifier = { _kind: "State" }
 export type TreeIdentifier = { _kind: "Tree" }
 export type GoToIdentifier = { _kind: "GoTo" }

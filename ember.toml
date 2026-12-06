@@ -1,9 +1,9 @@
 [package]
-name = "idemandsky/superstate"
+name = "idemandsky/canopy"
 version = "0.1.0"
 description = "A hierarchical state machine for Roblox (luau): nested states, timed states, and events that pass outwards from the innermost state."
 authors = ["iDemandSky"]
-repository = "https://github.com/iDemandSky/SuperState"
+repository = "https://github.com/iDemandSky/Canopy"
 license = "MIT"
 
 [target]

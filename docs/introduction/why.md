@@ -1,22 +1,22 @@
 ---
-title: Why SuperState
-description: Why SuperState was built, when it is worth using, and when a flat state or a few flags are enough.
+title: Why Canopy
+description: Why Canopy was built, when it is worth using, and when a flat state or a few flags are enough.
 ---
 
-# Why SuperState
+# Why Canopy
 
 A character in a combat game is rarely in one simple state. It is using a move, and that move is winding up. It is
 knocked back, and it is still flying. Some events apply to the whole group: being knocked back again interrupts any
 part of a move. Others apply to one part only: landing matters only while flying.
 
 A flat state machine has to repeat the shared handlers on every state, or grow a state for every combination. Flags
-and timers spread the logic over the code that sets them. SuperState was built for attacks and AI that need deep
+and timers spread the logic over the code that sets them. Canopy was built for attacks and AI that need deep
 states: each state sits inside the state it belongs to, and an event goes from the innermost state outwards until one
 handles it.
 
 ## When to use it
 
-SuperState is worth using when:
+Canopy is worth using when:
 
 - States **group naturally**, such as the phases of a move inside `usingMove`, or `chasing` and `attacking` inside
   `fighting`.
@@ -33,7 +33,7 @@ SuperState is worth using when:
 
 ## Compared to writing it by hand
 
-| By hand | With SuperState |
+| By hand | With Canopy |
 | --- | --- |
 | Copy the handler for a shared event onto every state that needs it | Put it once on the superstate, and every child passes the event up to it |
 | Keep a timer per state and check it every frame | Give the state a `duration` and handle `onTimeUp` |

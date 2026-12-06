@@ -28,14 +28,14 @@ function Parallel.new(
 	options: Types.MachineOptions<any, any, any, any, any>?
 ): Types.Parallel<any, any, any, any, any>
 	if type(regions) ~= "table" or next(regions) == nil then
-		error("SuperState.parallel: 'regions' maps names to trees made with tree.", 2)
+		error("Canopy.parallel: 'regions' maps names to trees made with tree.", 2)
 	end
 
 	const names: { string } = {}
 
 	for name, tree in regions do
 		if type(name) ~= "string" or not Tree.isTree(tree) then
-			error("SuperState.parallel: 'regions' maps names to trees made with tree.", 2)
+			error("Canopy.parallel: 'regions' maps names to trees made with tree.", 2)
 		end
 
 		table.insert(names, name)
@@ -55,7 +55,7 @@ function Parallel.new(
 
 			if other then
 				error(
-					`SuperState.parallel: the state '{stateName}' is in the regions '{other}' and '{name}'. A name must be used once across the regions.`,
+					`Canopy.parallel: the state '{stateName}' is in the regions '{other}' and '{name}'. A name must be used once across the regions.`,
 					2
 				)
 			end

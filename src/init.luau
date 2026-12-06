@@ -36,7 +36,7 @@ export type SendOptions = Types.SendOptions
 const function makeBuilders(checks: Tree.Checks?)
 	const function withMemory(factory: Tree.MemoryFactory)
 		if type(factory) ~= "function" then
-			error("SuperState.withMemory: the memory factory must be a function.", 2)
+			error("Canopy.withMemory: the memory factory must be a function.", 2)
 		end
 
 		return table.freeze({
@@ -98,14 +98,14 @@ const function toSet(list: { any }?, field: string): { [string]: boolean }?
 	end
 
 	if type(list) ~= "table" then
-		error(`SuperState.setup: '{field}' must be a list of the {field}' names.`, 3)
+		error(`Canopy.setup: '{field}' must be a list of the {field}' names.`, 3)
 	end
 
 	const set: { [string]: boolean } = {}
 
 	for _, name in list do
 		if type(name) ~= "string" then
-			error(`SuperState.setup: '{field}' must be a list of the {field}' names.`, 3)
+			error(`Canopy.setup: '{field}' must be a list of the {field}' names.`, 3)
 		end
 
 		set[name] = true

@@ -1,4 +1,4 @@
---- The public types of SuperState. `Context` is the machine's shared data, `Event` the names it can be sent, `Name` the names of its states, `Data` what events and goTos carry, `Memory` a state's own data, and `Record` what a recorded state adds to the history.
+--- The public types of Canopy. `Context` is the machine's shared data, `Event` the names it can be sent, `Name` the names of its states, `Data` what events and goTos carry, `Memory` a state's own data, and `Record` what a recorded state adds to the history.
 const Identifier = require("./Identifier")
 
 const typing = {}
@@ -71,7 +71,7 @@ export type StateDefinition<Context, Event, Name, Data, Memory, Record> = {
 	tags: { string }?,
 }
 
---- A checked state, made with `state`. Only SuperState reads its fields.
+--- A checked state, made with `state`. Only Canopy reads its fields.
 export type State<Context, Event, Name, Data, Record = nil> = { identifier: Identifier.StateIdentifier }
 
 --- A tree as given to `tree`.
