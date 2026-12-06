@@ -112,6 +112,13 @@ end)
 > as above, and `S.state` errors on any `on` key that is not in it. See
 > [Typing](https://idemandsky.github.io/Canopy/guide/typing).
 
+## Credits
+
+Canopy's API is inspired by [XState](https://github.com/statelyai/xstate), the state machine library for JavaScript and
+TypeScript by Stately. Like XState, it starts with a `setup` call for the types, then describes the states as a tree
+with `initial` and `on`, and adds tags, parallel regions and states that remember their last child. Both build on
+David Harel's statecharts.
+
 ## License
 
 [MIT](LICENSE)

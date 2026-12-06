@@ -60,5 +60,12 @@ A machine keeps the time its next duration ends, so a machine that is waiting co
 group goes further and only runs the machines that have something to do. See [Performance](/introduction/performance) for every
 measurement and how to run them yourself.
 
+## Credits
+
+Canopy's API is inspired by [XState](https://github.com/statelyai/xstate), the state machine library for JavaScript and
+TypeScript by Stately. Like XState, it starts with a [`setup`](/guide/setup#setup) call for the types, then describes
+the states as a tree with `initial` and `on`, and adds [tags](/guide/states#tags), [parallel regions](/guide/parallel)
+and [states that remember their last child](/guide/states#remembering-a-child). Both build on David Harel's statecharts.
+
 Continue with the [Getting started](/guide/getting-started) guide, or read [Why Canopy](/introduction/why) for the
 reasons behind it.
