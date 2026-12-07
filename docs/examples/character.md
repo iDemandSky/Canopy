@@ -6,7 +6,7 @@ description: A player character that uses moves in phases and can be knocked bac
 # Character
 
 A character is free, using a move, or knocked back. A move runs through three timed phases, and being knocked back
-interrupts any of them. The superstates hold the handlers their children share, so each phase only says where it goes
+interrupts any of them. The parent states hold the handlers their children share, so each phase only says where it goes
 next.
 
 It also shows:

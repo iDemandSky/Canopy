@@ -51,7 +51,7 @@ type StateDefinition<Context, Event, Name, Data, Memory, Record, Info = nil> = {
 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
-| `states` | `{ [Name]: State }?` | `nil` | The child states. A state with children is a superstate. |
+| `states` | `{ [Name]: State }?` | `nil` | The child states. A state with children is a parent state. |
 | `initial` | `Name?` | `nil` | The child entered with the state. Required when it has `states`. |
 | `duration` | [`Duration`](/guide/typing#duration)`?` | `nil` | How long until `onTimeUp`. See [Timed states](#timed-states). |
 | `on` | `{ [Event]: Handler }?` | `nil` | The [handler](#handlers) for each event this state handles. |
@@ -76,7 +76,7 @@ The functions get:
 ## Nested states
 
 A state with `states` holds other states, and its `initial` names the child entered with it. While a child is active,
-its superstate is active too, so `machine:isIn("fighting")` is true while the machine is in `attacking`.
+its parent state is active too, so `machine:isIn("fighting")` is true while the machine is in `attacking`.
 
 Names are used once in the whole tree, not once per parent, so `machine:goTo("attacking")` always means one state.
 
@@ -109,7 +109,7 @@ A handler decides what an event does. It is one of:
   Return [`S.goTo(name, data)`](/guide/setup#goto) to move, [`S.stay()`](/guide/setup#stay) to take the event without
   moving, or `nil` to pass the event on to the outer states.
 
-An event goes to the innermost active state first, then to each superstate outwards. The first state whose handler
+An event goes to the innermost active state first, then to each parent state outwards. The first state whose handler
 takes it decides, and the states outside it never see the event. An event that no state takes does nothing.
 
 ::: code-group
@@ -139,7 +139,7 @@ A state with a `duration` runs `onTimeUp` once it has lasted that long. `duratio
 again on each entry. The end time is `run.endsAt`, which `onStart` may change.
 
 `onTimeUp` is a [handler](#handlers), and it passes outwards like an event: when a timed child has no `onTimeUp`, its
-superstate's handler takes it. The time-up happens at `run.endsAt`, not at the later time `process` noticed it, so the
+parent state's handler takes it. The time-up happens at `run.endsAt`, not at the later time `process` noticed it, so the
 state entered starts at the exact end.
 
 ::: code-group
@@ -199,9 +199,9 @@ const slash = S.state({
 
 ## Remembering a child
 
-A superstate with `remember = true` enters the child it was last in, rather than its `initial` child. Use it for
+A parent state with `remember = true` enters the child it was last in, rather than its `initial` child. Use it for
 something that an interruption should resume, such as a three-step attack cut off by a stun. The remembered child is
-used whenever the superstate is entered without a deeper target, including when it is entered again while the machine
+used whenever the parent state is entered without a deeper target, including when it is entered again while the machine
 is in it. A move that names a child goes to that child.
 
 Each machine remembers on its own. [`forget`](/guide/machines#forget) clears what a state remembers, so it enters
@@ -395,7 +395,7 @@ A state built with
  [`withMemory`](/guide/setup#withmemory) has `run.memory`, made by its factory on each entry, before
 `onStart`, and dropped when the state is left. Without a factory, `run.memory` is `nil`.
 
-Memory is the state's own. A child cannot read its superstate's memory through its own `run`. Data that several states
+Memory is the state's own. A child cannot read its parent state's memory through its own `run`. Data that several states
 share, or that must outlive a stay, belongs in the context.
 
 ## Order of a move
