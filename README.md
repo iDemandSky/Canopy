@@ -17,7 +17,7 @@ state.
 
 ## Features
 
-- **Nested states.** A state can hold child states. Its parent, the superstate, handles what its children leave to it,
+- **Nested states.** A state can hold child states. Its parent state handles what its children leave to it,
   so shared behaviour is written once.
 - **Events from the inside out.** An event goes to the innermost active state first. A state that does not handle it
   passes it to its parent.

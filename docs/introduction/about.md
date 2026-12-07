@@ -5,8 +5,8 @@ description: What Canopy is, how it works, and what it gives you.
 
 # Canopy
 
-Canopy is a hierarchical state machine for Roblox, written in Luau. A state can hold child states, and a parent
-state is called a **superstate**. `knockedBack` can be the superstate of `flying` and `groundImpact`, so an event that
+Canopy is a hierarchical state machine for Roblox, written in Luau. A state can hold child states, and the state
+that holds them is their **parent state**. `knockedBack` can be the parent state of `flying` and `groundImpact`, so an event that
 `flying` does not handle, such as being knocked back again, is handled once by `knockedBack` for all of its children.
 
 ::: warning In development
@@ -27,7 +27,7 @@ Canopy is in early development. Its API may still change.
 ## What you get
 
 - **Nested states.** A state's children inherit its event handlers, so behaviour shared by a group of states is written
-  once, on their superstate.
+  once, on their parent state.
 - **Types in your editor.** The analyzer reports a misspelt state, an unknown event, and a wrong field in the context
   or in a state's memory. See [Typing](/guide/typing).
 - **Memory for each state.** [`withMemory`](/guide/setup#withmemory) gives a state data of its own, made on each entry

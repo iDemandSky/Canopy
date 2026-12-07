@@ -32,7 +32,7 @@ The first release.
 - `S.withMemory`: give a state its own data, made fresh on each entry, with its type inferred from the factory.
 - `S.goTo` and `S.stay`: what a handler returns to move, or to take an event without moving.
 - `S.new` and `S.restore`: make a machine, or rebuild one from a snapshot. Events go to the innermost active state
-  first, then outwards to each superstate.
+  first, then outwards to each parent state.
 - Machine methods: `send` (with an optional input buffer), `process`, `goTo`, `stop`, `pause`, `resume`,
   `setTimeScale`, `resetCooldown`, `forget`, `isIn`, `hasTag`, `canSend`, `getPath`, `getLeaf`, `getRun`,
   `getSnapshot`, `getTrace` and more.

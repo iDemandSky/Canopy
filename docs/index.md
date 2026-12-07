@@ -20,7 +20,7 @@ hero:
 
 features:
   - title: Nested states
-    details: A state can hold child states. Its parent, the superstate, handles what its children leave to it, so shared behaviour is written once.
+    details: A state can hold child states. Its parent state handles what its children leave to it, so shared behaviour is written once.
   - title: Typed from end to end
     details: Name the context, events and states once. The analyzer then reports a misspelt state, an unknown event, or a wrong field in the context or a state's memory.
   - title: Memory for each state

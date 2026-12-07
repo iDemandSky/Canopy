@@ -40,7 +40,7 @@ assert(machine:isIn("free"), "up again at 1.8")
 
 ## React to a group of states
 
-Ask about the superstate instead of listing its children. `isIn` is true for a state and every state inside it.
+Ask about the parent state instead of listing its children. `isIn` is true for a state and every state inside it.
 
 ::: code-group
 
