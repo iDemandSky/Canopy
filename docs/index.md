@@ -3,6 +3,10 @@
 layout: home
 
 hero:
+  image:
+    light: /logo-light.svg
+    dark: /logo-dark.svg
+    alt: Canopy
   name: Canopy
   text: A hierarchical state machine for Roblox.
   tagline: Nested states, timed states, and events that pass outwards from the innermost state.

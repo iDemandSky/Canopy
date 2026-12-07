@@ -31,6 +31,7 @@ export type BuiltState = {
 	cooldown: number?,
 	canEnter: ((any, any) -> boolean)?,
 	tags: { string }?,
+	info: any,
 	timeline: { [number]: (any, any) -> () }?,
 	-- The `timeline` as a list sorted by time, `nil` without one.
 	cues: { Cue }?,
@@ -57,6 +58,8 @@ export type BuiltTree = {
 	tags: { [string]: boolean }?,
 	-- Each state's tags with those of every state holding it, as a set.
 	tagsOf: { [string]: { [string]: boolean } },
+	-- Each state's `info`, or that of the nearest state holding it that has one. A state with neither is left out.
+	infoOf: { [string]: any },
 }
 
 type State = BuiltState
@@ -320,6 +323,10 @@ function TreeMethods.getParent(self: BuiltTree, name: string): string?
 	return if #path > 1 then path[#path - 1] else nil
 end
 
+function TreeMethods.getInfo(self: BuiltTree, name: string): any
+	return self.infoOf[name]
+end
+
 function TreeMethods.isWithin(self: BuiltTree, name: string, withinName: string): boolean
 	const path = self.pathOf[name]
 
@@ -363,13 +370,21 @@ function api.tree(definition: TreeDefinition, checks: Checks?): BuiltTree
 	local hasEntryChecks = false
 	local hasRemember = false
 	const tagsOf: { [string]: { [string]: boolean } } = {}
+	const infoOf: { [string]: any } = {}
 
 	for name, path in pathOf do
 		const set: { [string]: boolean } = {}
 
 		for _, holder in path do
-			for _, tag in stateOf[holder].tags or {} do
+			const holderState = stateOf[holder]
+
+			for _, tag in holderState.tags or {} do
 				set[tag] = true
+			end
+
+			-- The path runs outermost first, so the innermost state with `info` is the last one set.
+			if holderState.info ~= nil then
+				infoOf[name] = holderState.info
 			end
 		end
 
@@ -421,6 +436,7 @@ function api.tree(definition: TreeDefinition, checks: Checks?): BuiltTree
 			events = if checks then checks.events else nil,
 			tags = if checks then checks.tags else nil,
 			tagsOf = table.freeze(tagsOf),
+			infoOf = table.freeze(infoOf),
 		},
 		TreeMethods
 	)

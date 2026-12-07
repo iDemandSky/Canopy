@@ -25,10 +25,12 @@ const S = Canopy.setup<<Context, Event, Name, Model, nil>>()
 
 :::
 
-## State definition <Badge type="tip" text="Added in 0.1.0" />
+## State definition <Badge type="tip" text="Added in 0.1.0" /> <Badge type="warning" text="Changed in 0.2.0" />
+
+`info` was added in 0.2.0, with the `Info` type.
 
 ```luau
-type StateDefinition<Context, Event, Name, Data, Memory, Record> = {
+type StateDefinition<Context, Event, Name, Data, Memory, Record, Info = nil> = {
 	states: { [Name]: State<Context, Event, Name, Data, Record> }?,
 	initial: Name?,
 	duration: Duration?,
@@ -43,6 +45,7 @@ type StateDefinition<Context, Event, Name, Data, Memory, Record> = {
 	canEnter: ((context: Context, data: Data?) -> boolean)?,
 	timeline: { [number]: (context: Context, run: Run<Name, Data, Memory>) -> () }?,
 	tags: { string }?,
+	info: Info?,
 }
 ```
 
@@ -62,6 +65,7 @@ type StateDefinition<Context, Event, Name, Data, Memory, Record> = {
 | `canEnter` | `(context, data) -> boolean` | `nil` | Whether the state may be entered. See [Entry conditions](#entry-conditions). |
 | `timeline` | `{ [number]: (context, run) -> () }?` | `nil` | Functions run at set seconds into the state. See [Timelines](#timelines). |
 | `tags` | `{ string }?` | `nil` | Names the state, and every state inside it, has. See [Tags](#tags). |
+| `info` | `Info?` | `nil` | Fixed data about the state, shared by every machine. See [Info](#info). |
 
 The functions get:
 
@@ -332,6 +336,58 @@ checked when it is built, and `hasTag` warn about a tag outside the list.
 | --- | --- | --- |
 | <Badge type="danger" text="Error" /> | `tags` holds something that is not a string | `Canopy.state: 'tags' must be a list of tag names.` |
 | <Badge type="danger" text="Error" /> | `tags` holds a tag not in the setup's `tags` | `Canopy.state: '<tag>' is not one of the tags given to setup.` |
+
+## Info <Badge type="tip" text="Added in 0.2.0" />
+
+A state's `info` holds fixed values about it, such as an animation, a walk speed or a label for the UI. It is set once
+when the tree is built and shared by every machine made from the tree, so treat it as read-only. Its type is the
+`Info` given to [`setup`](/guide/setup#setup).
+
+Read it with [`machine:getInfo`](/guide/machines#getinfo) for the state the machine is in, or with
+[`tree:getInfo`](/guide/trees#getinfo) for any state. A state without `info` takes that of the nearest state holding
+it, so an outer state gives a default and an inner state replaces it. The tables are not merged: the innermost `info`
+is used whole.
+
+::: code-group
+
+```luau [ReplicatedStorage/CharacterStates.luau]
+type Info = { walkSpeed: number, animation: string? }
+
+const S = Canopy.setup<<Context, Event, Name, nil, nil, Info>>()
+
+const tree = S.tree({
+	initial = "grounded",
+	states = {
+		grounded = S.state({
+			initial = "standing",
+			info = {
+				walkSpeed = 16,
+			},
+			states = {
+				-- Has the info of `grounded`.
+				standing = S.state({}),
+				crouching = S.state({
+					info = {
+						walkSpeed = 8,
+						animation = "crouch",
+					},
+				}),
+			},
+		}),
+	},
+})
+```
+
+```luau [StarterPlayerScripts/Movement.client.luau]
+const info = machine:getInfo()
+
+humanoid.WalkSpeed = if info then info.walkSpeed else 0
+```
+
+:::
+
+To ask whether the machine is in a kind of state, use [tags](#tags) rather than a name kept in `info`: `info` is for
+values, `hasTag` for questions.
 
 ## Memory
 

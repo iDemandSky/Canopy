@@ -270,6 +270,16 @@ machine:getTags(): { string }
 
 Returns the tags of every state on the active path, sorted, in a new list.
 
+### getInfo <Badge type="tip" text="Added in 0.2.0" />
+
+```luau
+machine:getInfo(): Info?
+```
+
+Returns the [`info`](/guide/states#info) of the innermost state the machine is in, or of the nearest state holding it
+that has one. `nil` when none of them has `info`, or when the machine has stopped. The value is shared by every machine
+of the tree, so do not change it.
+
 ### canSend <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau
@@ -352,7 +362,7 @@ Returns the context the machine was made with.
 ### getTree <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau
-machine:getTree(): Tree<Context, Event, Name, Data, Record>
+machine:getTree(): Tree<Context, Event, Name, Data, Record, Info>
 ```
 
 Returns the [tree](/guide/trees) the machine was made from.
