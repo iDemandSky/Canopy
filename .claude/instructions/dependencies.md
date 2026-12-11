@@ -14,7 +14,9 @@ The record of what `ember.toml` and `ember.lock` hold. Update it in the same com
 
 ## Direct dependencies
 
-None.
+| Package | Index | Constraint | Locked | Used for |
+| --- | --- | --- | --- | --- |
+| `ukendio/jecs` | Wally | `^1.0.15` | Not locked yet: run `embr install` | Actors (`src/Actor.luau`): each actor's entity, the `Actor` component and the `inState` tags. Required as `@packages/jecs` |
 
 ## Dev dependencies
 

@@ -25,6 +25,9 @@ larvae = "ember:larvae-luau/larvae@0.11.0"
 rojo = "rojo-rbx/rojo@7.7.1"
 luau-lsp = "ember:johnnymorganz/luau-lsp@1.70.1"
 
+[dependencies]
+jecs = { name = "ukendio/jecs", version = "^1.0.15", index = "Wally" }
+
 [dev-dependencies]
 ui-labs = { name = "pepeeltoro41/ui-labs", version = "^", index = "Wally" }
 
