@@ -5,7 +5,6 @@ const Machine = require("@self/Machine")
 const Parallel = require("@self/Parallel")
 const Tree = require("@self/Tree")
 const Types = require("@self/Types")
-const Jecs = require("@packages/jecs")
 
 export type Run<Name, Data, Memory> = Types.Run<Name, Data, Memory>
 export type RunInfo<Name, Data> = Types.RunInfo<Name, Data>
@@ -33,15 +32,11 @@ export type Group<Context, Event, Name, Data, Record = nil, Info = nil> = Types.
 export type Parallel<Context, Event, Name, Data, Record = nil, Info = nil> = Types.Parallel<Context, Event, Name, Data, Record, Info>
 export type SetupOptions<Event> = Types.SetupOptions<Event>
 export type SendOptions = Types.SendOptions
-export type ActorOptions<Context, Event, Name, Data, Record = nil> = Types.ActorOptions<Context, Event, Name, Data, Record>
 export type Actor<Context, Event, Name, Data, Record = nil, Info = nil> = Types.Actor<Context, Event, Name, Data, Record, Info>
-export type Actors = Types.Actors
+export type ActorQuery = Types.ActorQuery
 
---- The world of every actor made from a setup given no world.
-const defaultWorld = Jecs.world()
-
--- The builders behind every `setup`, checking `on` keys against its `events` and `tags` against its tags when it was given them, and making actors in `world`. Their types come from `Setup`, filled in by the caller's type arguments.
-const function makeBuilders(checks: Tree.Checks?, world: Jecs.World)
+-- The builders behind every `setup`, checking `on` keys against its `events` and `tags` against its tags when it was given them. Their types come from `Setup`, filled in by the caller's type arguments.
+const function makeBuilders(checks: Tree.Checks?)
 	const function withMemory(factory: Tree.MemoryFactory)
 		if type(factory) ~= "function" then
 			error("Canopy.withMemory: the memory factory must be a function.", 2)
@@ -86,12 +81,12 @@ const function makeBuilders(checks: Tree.Checks?, world: Jecs.World)
 		actor = function(
 			tree: Types.Tree<any, any, any, any, any>,
 			context: any,
-			options: Types.ActorOptions<any, any, any, any, any>?
+			options: Types.MachineOptions<any, any, any, any, any>?
 		)
-			return Actor.new(world, tree, context, options)
+			return Actor.new(tree, context, options)
 		end,
-		send = function(entity: any, event: any, data: any?, options: Types.SendOptions?)
-			return Actor.actors(world):send(entity, event, data, options)
+		send = function(id: number, event: any, data: any?, options: Types.SendOptions?)
+			return Actor.send(id, event, data, options)
 		end,
 		group = function()
 			return Group.new()
@@ -133,7 +128,7 @@ const function toSet(list: { any }?, field: string): { [string]: boolean }?
 end
 
 -- The builders of every setup given no events and no tags, shared.
-const unchecked = makeBuilders(nil, defaultWorld)
+const unchecked = makeBuilders(nil)
 
 --- The builders for one kind of machine. Give its types when calling it: `setup<<Context, Event, Name, Data, Record, Info>>()`, with `nil` for `Data` or `Record` when unused. `Info` may be left out when no state has `info`. Give `options.events` to have every `on` key checked when the state is built, and `options.tags` to have every tag checked.
 const function setup<Context, Event, Name, Data, Record, Info>(options: SetupOptions<Event>?): Setup<Context, Event, Name, Data, Record, Info>
@@ -147,20 +142,15 @@ const function setup<Context, Event, Name, Data, Record, Info>(options: SetupOpt
 		tags = toSet(unknownOptions.tags, "tags"),
 	}
 	const hasChecks = checks.events ~= nil or checks.tags ~= nil
-	const world = unknownOptions.world
 
-	if world ~= nil and not (type(world) == "table" and type(world.query) == "function") then
-		error("Canopy.setup: 'world' must be a Jecs world.", 2)
-	end
-
-	if not hasChecks and world == nil then
+	if not hasChecks then
 		return unchecked :: any
 	end
 
 	table.freeze(checks)
 
 	-- Cast because the new solver reports `Checks` as not fitting `Checks?` here.
-	return makeBuilders(if hasChecks then checks :: any else nil, world or defaultWorld) :: any
+	return makeBuilders(checks :: any) :: any
 end
 
 --- A hierarchical state machine. Build a tree once with `setup`, then make one machine per owner with its `new`.
@@ -175,13 +165,18 @@ return table.freeze({
 	isGroup = Group.isGroup,
 	isParallel = Parallel.isParallel,
 	isActor = Actor.isActor,
+	isQuery = Actor.isQuery,
 
-	--- The Jecs world of actors made from a setup given no world.
-	world = defaultWorld,
-	--- The actors of `world` (`Canopy.world` by default): the `Actor` component, a tag per state for queries, and `step`.
-	actors = function(world: Jecs.World?): Actors
-		return Actor.actors(world or defaultWorld)
-	end,
+	--- Steps every actor that is due: those that poll with `onProcess`, have messages waiting, or whose next duration has ended. Returns how many moved.
+	step = Actor.step :: (now: number) -> number,
+	--- Puts a message in the mailbox of the actor with `id`. Returns whether there was one.
+	send = Actor.send :: (id: number, event: any, data: any?, options: SendOptions?) -> boolean,
+	--- The running actor with `id`.
+	getActor = Actor.get :: (id: number) -> Actor<any, any, any, any, any, any>?,
+	--- How many actors are running.
+	getActorCount = Actor.getCount,
+	--- A query over every running actor, narrowed with `inState`, `hasTag`, `ofTree` and `where`.
+	query = Actor.query,
 
 	isValidDuration = Tree.isValidDuration,
 })

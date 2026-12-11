@@ -48,13 +48,13 @@ const function enter(self: Self, name: string, data: any, at: number)
 	table.insert(self.path, name)
 	table.insert(self.runs, run)
 
-	const tagOf = self.tagOf
+	const indexOf = self.indexOf
 
-	if tagOf then
-		const tag = tagOf[name]
+	if indexOf then
+		const index = indexOf[name]
 
-		if tag and not self.isDeleting then
-			self.world:add(self.entity, tag)
+		if index then
+			index[self] = true
 		end
 	end
 
@@ -99,13 +99,13 @@ const function exitLast(self: Self, at: number)
 	const state: State = self.tree.stateOf[name]
 	const entryOf = self.entryOf
 	const entry = entryOf and entryOf[run]
-	const tagOf = self.tagOf
+	const indexOf = self.indexOf
 
-	if tagOf then
-		const tag = tagOf[name]
+	if indexOf then
+		const index = indexOf[name]
 
-		if tag and not self.isDeleting then
-			self.world:remove(self.entity, tag)
+		if index then
+			index[self] = nil
 		end
 	end
 
