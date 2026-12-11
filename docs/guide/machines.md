@@ -554,6 +554,26 @@ machine:getSnapshot(): Snapshot<Name, Data>
 Returns where the machine stands. Each call makes new tables, so changing a snapshot does not change the machine. Its
 fields are listed under [`Snapshot`](/types/machines#snapshot).
 
+To send many machines often, pack each snapshot into a `buffer` with
+[`tree:encodeSnapshot`](/guide/trees#encodesnapshot), and read it back on the client with
+[`tree:decodeSnapshot`](/guide/trees#decodesnapshot):
+
+::: code-group
+
+```luau [ServerScriptService/Enemies.server.luau]
+remote:FireAllClients(enemyId, EnemyStates.tree:encodeSnapshot(machine:getSnapshot()))
+```
+
+```luau [StarterPlayerScripts/Enemies.client.luau]
+remote.OnClientEvent:Connect(function(enemyId, packed)
+	local snapshot = EnemyStates.tree:decodeSnapshot(packed)
+
+	machines[enemyId] = S.restore(EnemyStates.tree, contextOf(enemyId), snapshot)
+end)
+```
+
+:::
+
 ## Options
 
 `S.new` and `S.restore` take [`MachineOptions`](/types/machines#machineoptions): the start time,

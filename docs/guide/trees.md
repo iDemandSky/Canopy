@@ -58,6 +58,45 @@ Returns the [`info`](/guide/states#info) of `name`, or of the nearest state hold
 them has `info`, or for a name the tree does not have. It answers as [`machine:getInfo`](/guide/machines#getinfo) would
 while the machine is in `name`.
 
+### encodeSnapshot <Badge type="tip" text="Added in 0.3.0" />
+
+```luau
+tree:encodeSnapshot(
+	snapshot: Snapshot<Name, Data> -- Made by getSnapshot on a machine of this tree
+): buffer -- The snapshot, packed
+```
+
+Packs a [snapshot](/guide/machines#snapshots) into a `buffer`, to send many machines' states over the network for less
+than the snapshot's tables. Each state's name becomes its place in the tree's names, sorted, so the side that decodes it
+must build the same tree. A machine in one state with no data packs into 25 bytes; each further run adds 12 or more.
+
+Each run's `data` must be `nil`, a boolean, a number or a string. Numbers keep their full precision.
+
+| | Cause | Message |
+| --- | --- | --- |
+| <Badge type="danger" text="Error" /> | `snapshot` is not a table with `runs` and `time` | `Canopy.encodeSnapshot: the snapshot must be made by getSnapshot.` |
+| <Badge type="danger" text="Error" /> | A run's `data` is a table, an `Instance` or another type that cannot be packed | ``Canopy.encodeSnapshot: the data of '<name>' is a <type>. Only nil, booleans, numbers and strings can be encoded.`` |
+| <Badge type="danger" text="Error" /> | A run or a cooldown names a state the tree does not have | `Canopy.encodeSnapshot: '<name>' is not in the tree.` |
+| <Badge type="danger" text="Error" /> | A remembered child names a state the tree does not have | `Canopy.encodeSnapshot: '<name>' remembers '<child>', which is not in the tree.` |
+| <Badge type="danger" text="Error" /> | The snapshot has more than 255 runs | `Canopy.encodeSnapshot: the snapshot has more than 255 runs.` |
+| <Badge type="danger" text="Error" /> | The tree has more than 65535 states | `Canopy.encodeSnapshot: the tree has more than 65535 states.` |
+
+### decodeSnapshot <Badge type="tip" text="Added in 0.3.0" />
+
+```luau
+tree:decodeSnapshot(
+	data: buffer -- Made by encodeSnapshot on the same tree
+): Snapshot<Name, Data> -- The snapshot it holds, to give to restore
+```
+
+Reads back the snapshot that [`encodeSnapshot`](#encodesnapshot) packed. Give it to [`S.restore`](/guide/setup#restore),
+which checks it against the tree as it checks any snapshot.
+
+| | Cause | Message |
+| --- | --- | --- |
+| <Badge type="danger" text="Error" /> | `data` is not a buffer | `Canopy.decodeSnapshot: takes a buffer made by encodeSnapshot.` |
+| <Badge type="danger" text="Error" /> | `data` was made by another tree, by another version of Canopy's encoding, or is cut short | `Canopy.decodeSnapshot: the buffer is not a snapshot of this tree.` |
+
 ## Checking objects
 
 Each object Canopy builds carries a private identifier, compared by identity, so a hand-written table with the

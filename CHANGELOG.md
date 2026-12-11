@@ -13,6 +13,8 @@ and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   each one added later. They stack with each machine's own pause and time scale.
 - `group:getMachinesIn`, `countIn`, `getMachinesWithTag` and `countWithTag`: find the machines of a group in a state or
   with a tag. The state queries are indexed from the first time a state is asked for.
+- `tree:encodeSnapshot` and `tree:decodeSnapshot`: pack a snapshot into a `buffer` for the network, and read it back.
+  Run data must be nil, a boolean, a number or a string.
 
 ### Changed
 

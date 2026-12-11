@@ -96,6 +96,10 @@ export type Tree<Context, Event, Name, Data, Record = nil, Info = nil> = {
 	isWithin: (self: Tree<Context, Event, Name, Data, Record, Info>, name: Name, withinName: Name) -> boolean,
 	--- The `info` of `name`, or of the nearest state holding it that has one.
 	getInfo: (self: Tree<Context, Event, Name, Data, Record, Info>, name: Name) -> Info?,
+	--- `snapshot` packed into a buffer, for sending over the network. Read it back with `decodeSnapshot` on the same tree. Each run's data must be nil, a boolean, a number or a string.
+	encodeSnapshot: (self: Tree<Context, Event, Name, Data, Record, Info>, snapshot: Snapshot<Name, Data>) -> buffer,
+	--- The snapshot packed in `data` by `encodeSnapshot` on the same tree, to give to `restore`.
+	decodeSnapshot: (self: Tree<Context, Event, Name, Data, Record, Info>, data: buffer) -> Snapshot<Name, Data>,
 }
 
 --- One stay in a recorded state.
