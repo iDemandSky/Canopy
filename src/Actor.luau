@@ -8,11 +8,7 @@ const Types = require("./Types")
 type Self = any
 
 -- A message waiting in an actor's mailbox.
-type Message = {
-	event: any,
-	data: any,
-	options: Types.SendOptions?,
-}
+type Message = { event: any, data: any, options: Types.SendOptions? }
 
 const Methods = Core.Methods
 const build = Core.build
@@ -134,7 +130,7 @@ function Actor.new(
 	const self: Self = build("actor", tree, context, options)
 
 	lastId += 1
-	setmetatable(self, ActorMethods)
+	setmetatable(self :: any, ActorMethods)
 	self.id = lastId
 	self.mailbox = {}
 	self.indexOf = indexOf
@@ -252,7 +248,7 @@ end
 
 -- The actors that match, lowest id first. Found before any is returned, so a caller may move or stop them while it reads the list.
 const function collect(self: QueryFields): { Self }
-	const found = {}
+	const found: { Self } = {}
 
 	if #self.states > 0 then
 		-- The first state's index narrows the search; the rest are checked on each actor.
@@ -269,9 +265,12 @@ const function collect(self: QueryFields): { Self }
 		end
 	end
 
-	table.sort(found, function(a, b)
-		return a.id < b.id
-	end)
+	table.sort(
+		found,
+		function(a: Self, b: Self): boolean
+			return a.id < b.id
+		end
+	)
 
 	return found
 end
@@ -324,8 +323,7 @@ function Query.where(self: QueryFields, filter: (any) -> boolean)
 	const result = copy(self)
 	const previous = self.filter
 
-	result.filter = if previous
-		then function(actor)
+	result.filter = if previous then function(actor)
 			return previous(actor) and filter(actor)
 		end
 		else filter
