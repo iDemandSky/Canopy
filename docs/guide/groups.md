@@ -201,6 +201,9 @@ keeps its pause and time scale apart from each machine's own:
 
 - A machine is paused while its owner paused it, its group paused it, or both. It runs again once neither does, so a
   group's `resume` does not undo a machine's own [`pause`](/guide/machines#pause).
+- A [snapshot](/guide/machines#snapshots) keeps only the owner's pause. A machine that only its group pauses is saved
+  as if it resumed at its last process time, so a restored machine is not paused and each state keeps the time it had
+  left.
 - A machine's durations run at its own [time scale](/guide/machines#settimescale) times its group's.
   `machine:getTimeScale()` returns its own, and its [snapshot](/guide/machines#snapshots) keeps only its own.
 - A machine added to a paused or slowed group joins the pause and the scale at its last process time. A machine removed

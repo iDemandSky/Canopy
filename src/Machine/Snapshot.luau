@@ -26,18 +26,36 @@ end
 
 function methods.getSnapshot(self: Self): Types.Snapshot<any, any>
 	const runs: { Types.SnapshotRun<any, any> } = table.create(#self.runs) :: any
+	const time = self.time
+	-- Only the owner's pause is kept. A machine only its group pauses is taken as if resumed at its last process time, so a restored machine is not paused and each state keeps the time it had left, as the group's time scale is left out too.
+	const frozenAt = if self.isOwnerPaused then nil else self.pausedAt
 
 	for index, run in self.runs do
 		const nextCue = self.cueOf and self.cueOf[run]
+		local endsAt = if run.endsAt < math.huge then run.endsAt else nil
+		local cueAt = if nextCue then nextCue.at else nil
+
+		if frozenAt then
+			const point = math.max(frozenAt, run.startedAt)
+			const isWaiting = endsAt ~= nil and not run.isTimeUp and endsAt > point
+
+			if isWaiting then
+				endsAt = (endsAt :: number) + time - point
+			end
+
+			if cueAt and cueAt > point then
+				cueAt += time - point
+			end
+		end
 
 		runs[index] = {
 			name = run.name,
 			data = run.data,
 			startedAt = run.startedAt,
-			endsAt = if run.endsAt < math.huge then run.endsAt else nil,
+			endsAt = endsAt,
 			isTimeUp = run.isTimeUp,
 			cue = if nextCue then nextCue.index else nil,
-			cueAt = if nextCue then nextCue.at else nil,
+			cueAt = cueAt,
 		}
 	end
 
@@ -46,8 +64,8 @@ function methods.getSnapshot(self: Self): Types.Snapshot<any, any>
 
 	return {
 		runs = runs,
-		time = self.time,
-		pausedAt = self.pausedAt,
+		time = time,
+		pausedAt = if frozenAt then nil else self.pausedAt,
 		timeScale = if ownScale == 1 then nil else ownScale,
 		cooldownEnds = copyOrNil(self.cooldownEndOf),
 		remembered = copyOrNil(self.rememberedOf),

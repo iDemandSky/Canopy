@@ -380,6 +380,47 @@ describe(
 		)
 
 		it(
+			"leaves the group's pause out of a snapshot, keeping the time left",
+			function()
+				const group = S.group()
+				const machine = S.new(timedTree(2), {})
+
+				group:add(machine)
+				machine:process(0.5)
+				group:pause(0.5)
+				machine:process(3)
+
+				const snapshot = machine:getSnapshot()
+				const restored = S.restore(timedTree(2), {}, snapshot)
+
+				expect(snapshot.pausedAt).toBe(nil)
+				expect(restored:isPaused()).toBe(false)
+				-- 1.5 seconds were left at the pause, counted from the last process time.
+				restored:process(4.4)
+				expect(restored:isIn("busy")).toBe(true)
+				restored:process(4.5)
+				expect(restored:isIn("resting")).toBe(true)
+			end
+		)
+
+		it(
+			"keeps the owner's pause in a snapshot, even while the group pauses too",
+			function()
+				const group = S.group()
+				const machine = S.new(timedTree(2), {})
+
+				group:add(machine)
+				machine:pause(0.5)
+				group:pause(1)
+
+				const snapshot = machine:getSnapshot()
+
+				expect(snapshot.pausedAt).toBe(0.5)
+				expect(S.restore(timedTree(2), {}, snapshot):isPaused()).toBe(true)
+			end
+		)
+
+		it(
 			"refuses a time scale of 0 or less",
 			function()
 				const group = S.group()
