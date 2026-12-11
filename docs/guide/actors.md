@@ -65,7 +65,7 @@ S.actor(
 ```
 
 Makes a started actor in the tree's `initial` state, as [`new`](/guide/setup#new) makes a machine, gives it a new id,
-and adds it to [`Canopy.step`](#step). `options` are the [machine options](/guide/machines#machineoptions), and the
+and adds it to [`Canopy.step`](#step). `options` are the [machine options](/types/machines#machineoptions), and the
 errors of [`new`](/guide/setup#new) apply, starting with `Canopy.actor:`.
 
 An actor is stepped by `Canopy.step`, so it cannot be added to a [group](/guide/groups).
@@ -78,13 +78,7 @@ actor:getId(): number
 
 Returns the actor's id. Ids count up from 1 and are never reused, so an old id never finds a newer actor.
 
-### Actor type <Badge type="tip" text="Added in 0.3.0" />
-
-```luau
-type Actor<Context, Event, Name, Data, Record = nil, Info = nil> = Machine<Context, Event, Name, Data, Record, Info> & {
-	getId: (self) -> number,
-}
-```
+An actor's type is [`Actor`](/types/machines#actor): a [`Machine`](/guide/machines) with `getId`.
 
 ## Messages
 

@@ -35,12 +35,12 @@ Canopy.setup<<Context, Event, Name, Data, Record, Info>>(
 ): Setup<Context, Event, Name, Data, Record, Info>
 ```
 
-Returns the builders below, typed with the six types. Give the first five, with `nil` for `Data` or `Record` when you
+Returns the builders below, a [`Setup`](/types/states#setup) typed with the six types. Give the first five, with `nil` for `Data` or `Record` when you
 don't use them: a type left out is not checked. `Info` may be left out when no state has [`info`](/guide/states#info).
 
 - `options` — a table with:
   - `events: { Event }` — every event the machine can be sent. The type checker checks this list against `Event`,
-    but not the keys of an `on` table (see [the known gap](/guide/typing#what-the-analyzer-reports)). With the list,
+    but not the keys of an `on` table (see [the known gap](/types/typing#what-the-analyzer-reports)). With the list,
     [`state`](#state) errors on an `on` key that is not in it, as soon as the state is built, and `send` warns once
     about an event that is not in it and that no state handled.
   - `tags: { string }?` — every [tag](/guide/states#tags) a state may have. With the list, `state` errors on a tag
@@ -71,51 +71,18 @@ const S = Canopy.setup<<Context, Event, Name, Data, nil>>({
 | <Badge type="danger" text="Error" /> | A state's `on` has a key not in `options.events` (from `state` and `withMemory`) | `Canopy.state: '<event>' is not one of the events given to setup.` |
 | <Badge type="warning" text="Warning" /> | `send` was given an event not in `options.events` that no state handled (once per tree and event) | `Canopy: '<event>' is not one of the events given to setup.` |
 
-### Setup type <Badge type="tip" text="Added in 0.1.0" /> <Badge type="warning" text="Changed in 0.2.0" />
-
-`Info` was added in 0.2.0.
-
-```luau
-type Setup<Context, Event, Name, Data, Record = nil, Info = nil> = {
-	state: (definition: StateDefinition<Context, Event, Name, Data, nil, Record, Info>) -> State<Context, Event, Name, Data, Record>,
-	withMemory: <Memory>(factory: (context: Context, data: Data?) -> Memory) -> MemoryBuilder<Context, Event, Name, Data, Memory, Record, Info>,
-	tree: (definition: TreeDefinition<Context, Event, Name, Data, Record>) -> Tree<Context, Event, Name, Data, Record, Info>,
-	goTo: (target: Name, data: Data?) -> GoTo<Name, Data>,
-	stay: () -> Stay,
-	new: (tree: Tree<Context, Event, Name, Data, Record, Info>, context: Context, options: MachineOptions<Context, Event, Name, Data, Record>?) -> Machine<Context, Event, Name, Data, Record, Info>,
-	restore: (tree: Tree<Context, Event, Name, Data, Record, Info>, context: Context, snapshot: Snapshot<Name, Data>, options: MachineOptions<Context, Event, Name, Data, Record>?) -> Machine<Context, Event, Name, Data, Record, Info>,
-	actor: (tree: Tree<Context, Event, Name, Data, Record, Info>, context: Context, options: MachineOptions<Context, Event, Name, Data, Record>?) -> Actor<Context, Event, Name, Data, Record, Info>,
-	send: (id: number, event: Event, data: Data?, options: SendOptions?) -> boolean,
-	group: () -> Group<Context, Event, Name, Data, Record, Info>,
-	parallel: (regions: { [string]: Tree<Context, Event, Name, Data, Record, Info> }, context: Context, options: MachineOptions<Context, Event, Name, Data, Record>?) -> Parallel<Context, Event, Name, Data, Record, Info>,
-	history: (options: HistoryOptions<Name, Record>?) -> History<Name, Record>,
-}
-```
-
-- `Context` — the data shared by the whole machine, passed to every state function.
-- `Event` — the names of the events the machine can be sent, usually a union of strings.
-- `Name` — the names of the states, a union of strings. Each name is used once in the whole tree.
-- `Data` — what events and goTos carry, such as a skill's name or a target. `nil` when they carry nothing.
-- `Record` — what a recorded state adds to the [history](/guide/history). `nil` when nothing is recorded.
-- `Info` — the fixed data each state may hold in [`info`](/guide/states#info). Left out or `nil` when no state has it.
-
-[`history`](/guide/history#history) is listed on the History page, [`group`](/guide/groups#group) on the Groups
-page, [`parallel`](/guide/parallel#parallel) on the Parallel regions page, and [`actor`](/guide/actors#actor) and
-[`send`](/guide/actors#send) on the Actors page.
-
-
 ## state <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau
 S.state(definition: StateDefinition<Context, Event, Name, Data, nil, Record>): State<Context, Event, Name, Data, Record>
 ```
 
-Checks a state with no memory and freezes it. The fields of `definition` are listed on the
-[States](/guide/states#state-definition) page.
+Checks a state with no memory and freezes it. The fields of `definition` are listed under
+[`StateDefinition`](/types/states#statedefinition).
 
 - `definition: StateDefinition` — the state's children, duration, handlers and functions.
 
-Returns the checked [`State`](/guide/typing#state).
+Returns the checked [`State`](/types/states#state).
 
 | | Cause | Message |
 | --- | --- | --- |
@@ -213,7 +180,7 @@ S.goTo(
 ): GoTo<Name, Data>
 ```
 
-Makes a [`GoTo`](/guide/typing#goto), the value that `onProcess` and handler functions return to move the machine.
+Makes a [`GoTo`](/types/states#goto), the value that `onProcess` and handler functions return to move the machine.
 Return [`stay`](#stay) to take an event without moving, or `nil` to pass it on to the outer states.
 
 | | Cause | Message |
@@ -253,7 +220,7 @@ S.new(
 ```
 
 Makes a machine and starts it: it enters the tree's `initial` state and its initial children at once, at
-`options.at`. The fields of `options` are listed under [MachineOptions](/guide/machines#machineoptions).
+`options.at`. The fields of `options` are listed under [MachineOptions](/types/machines#machineoptions).
 
 Returns the started [`Machine`](/guide/machines).
 
