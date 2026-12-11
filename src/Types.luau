@@ -272,6 +272,26 @@ export type Machine<Context, Event, Name, Data, Record = nil, Info = nil> = {
 	--- Where the machine stands, as plain data for `restore`.
 
 	getSnapshot: (self: Machine<Context, Event, Name, Data, Record, Info>) -> Snapshot<Name, Data>,
+	--- Calls `listener` as each state is entered, after the `onEnter` hook. Returns a function that disconnects it.
+	onEnter: (
+		self: Machine<Context, Event, Name, Data, Record, Info>,
+		listener: (context: Context, name: Name, run: RunInfo<Name, Data>) -> ()
+	) -> () -> (),
+	--- Calls `listener` as each state is left, after the `onExit` hook. Returns a function that disconnects it.
+	onExit: (
+		self: Machine<Context, Event, Name, Data, Record, Info>,
+		listener: (context: Context, name: Name, run: RunInfo<Name, Data>) -> ()
+	) -> () -> (),
+	--- Calls `listener` after each move, after the `onChanged` hook. Returns a function that disconnects it.
+	onChanged: (
+		self: Machine<Context, Event, Name, Data, Record, Info>,
+		listener: (context: Context, path: { Name }, previousPath: { Name }, at: number) -> ()
+	) -> () -> (),
+	--- Calls `listener` after each event and time-up, after the `onEvent` hook. Returns a function that disconnects it.
+	onEvent: (
+		self: Machine<Context, Event, Name, Data, Record, Info>,
+		listener: (context: Context, entry: TraceEntry<Event, Name, Data>) -> ()
+	) -> () -> (),
 }
 
 --- Machines processed together, made with `group`. A machine that only waits on a duration costs nothing until it ends.
@@ -322,6 +342,26 @@ export type Parallel<Context, Event, Name, Data, Record = nil, Info = nil> = {
 	--- A snapshot of each region, by its name.
 	getSnapshot: (self: Parallel<Context, Event, Name, Data, Record, Info>) -> { [string]: Snapshot<Name, Data> },
 	getContext: (self: Parallel<Context, Event, Name, Data, Record, Info>) -> Context,
+	--- Listens to `onEnter` on every region. Returns a function that disconnects it from all of them.
+	onEnter: (
+		self: Parallel<Context, Event, Name, Data, Record, Info>,
+		listener: (context: Context, name: Name, run: RunInfo<Name, Data>) -> ()
+	) -> () -> (),
+	--- Listens to `onExit` on every region. Returns a function that disconnects it from all of them.
+	onExit: (
+		self: Parallel<Context, Event, Name, Data, Record, Info>,
+		listener: (context: Context, name: Name, run: RunInfo<Name, Data>) -> ()
+	) -> () -> (),
+	--- Listens to `onChanged` on every region, each with that region's path. Returns a function that disconnects it from all of them.
+	onChanged: (
+		self: Parallel<Context, Event, Name, Data, Record, Info>,
+		listener: (context: Context, path: { Name }, previousPath: { Name }, at: number) -> ()
+	) -> () -> (),
+	--- Listens to `onEvent` on every region. Returns a function that disconnects it from all of them.
+	onEvent: (
+		self: Parallel<Context, Event, Name, Data, Record, Info>,
+		listener: (context: Context, entry: TraceEntry<Event, Name, Data>) -> ()
+	) -> () -> (),
 }
 
 --- A state builder whose memory type is set, made by `withMemory`.

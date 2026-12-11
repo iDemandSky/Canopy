@@ -3,6 +3,13 @@
 All notable changes to Canopy are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `machine:onEnter`, `onExit`, `onChanged` and `onEvent`: listen to a machine after it is made, such as from a UI. Each
+  returns a function that disconnects the listener. A parallel has them too, listening on every region.
+
 ## [0.2.1] - 2026-12-06
 
 ### Changed

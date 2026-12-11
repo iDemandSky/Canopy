@@ -45,7 +45,8 @@ type Hooks<Context, Event, Name, Data> = {
 ```
 
 Hooks tell the owner what the machine does, without adding code to every state. Use them to play animations, replicate
-the state, or log.
+the state, or log. Hooks are given when the machine is made; to listen later, connect a
+[listener](/guide/machines#listening).
 
 - `onEnter` — after a state's `onStart`, with the state's name and run.
 - `onExit` — after a state's `onEnd`, with the state's name and run.

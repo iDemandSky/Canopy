@@ -235,4 +235,43 @@ function Parallel.getContext(self: Self): any
 	return self.context
 end
 
+-- Listens to the hook `name` on every region, and returns one function that disconnects them all.
+const function listenAll(self: Self, name: string, listener: any): () -> ()
+	if type(listener) ~= "function" then
+		error(`Canopy: {name} takes a function.`, 3)
+	end
+
+	const disconnects: { () -> () } = {}
+
+	for _, regionName in self.names do
+		const machine: any = self.machineOf[regionName]
+
+		const disconnect: () -> () = machine[name](machine, listener)
+
+		table.insert(disconnects, disconnect)
+	end
+
+	return function()
+		for _, disconnect in disconnects do
+			disconnect()
+		end
+	end
+end
+
+function Parallel.onEnter(self: Self, listener: any): () -> ()
+	return listenAll(self, "onEnter", listener)
+end
+
+function Parallel.onExit(self: Self, listener: any): () -> ()
+	return listenAll(self, "onExit", listener)
+end
+
+function Parallel.onChanged(self: Self, listener: any): () -> ()
+	return listenAll(self, "onChanged", listener)
+end
+
+function Parallel.onEvent(self: Self, listener: any): () -> ()
+	return listenAll(self, "onEvent", listener)
+end
+
 return table.freeze(Parallel)

@@ -152,6 +152,19 @@ parallel:stop(): ()
 
 Stops every region.
 
+### onEnter, onExit, onChanged and onEvent <Badge type="tip" text="Added in 0.3.0" />
+
+```luau
+parallel:onEnter(listener: (context: Context, name: Name, run: RunInfo<Name, Data>) -> ()): () -> ()
+parallel:onExit(listener: (context: Context, name: Name, run: RunInfo<Name, Data>) -> ()): () -> ()
+parallel:onChanged(listener: (context: Context, path: { Name }, previousPath: { Name }, at: number) -> ()): () -> ()
+parallel:onEvent(listener: (context: Context, entry: TraceEntry<Event, Name, Data>) -> ()): () -> ()
+```
+
+[Listen](/guide/machines#listening) on every region. `onChanged` is called with the path of the region that moved, not
+of every region, and `onEvent` once per region for each event sent. Each returns one function that disconnects the
+listener from every region. Each raises the same error as the machine's method when `listener` is not a function.
+
 ## Reading the regions
 
 ### isIn <Badge type="tip" text="Added in 0.1.0" />

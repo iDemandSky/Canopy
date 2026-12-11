@@ -375,6 +375,111 @@ machine:getHistory(): History<Name, Record>?
 
 Returns the [history](/guide/history) given in its options, or `nil`.
 
+## Listening <Badge type="tip" text="Added in 0.3.0" />
+
+[Hooks](/types/machines#hooks) are given when the machine is made. To listen later, such as from a UI that mounts after
+the machine exists, connect a listener. Each takes the same arguments as the hook of the same name, runs after it, and
+returns a function that disconnects it. Disconnecting twice does nothing.
+
+```luau
+local disconnect = machine:onChanged(function(context, path, previousPath, at)
+	label.Text = table.concat(path, " > ")
+end)
+
+-- When the UI unmounts:
+disconnect()
+```
+
+Listeners run in the order they were connected. One disconnected while the others are being called is not called. A
+machine with no listeners left calls only its hooks again, so listening costs nothing once everything has disconnected.
+
+### onEnter <Badge type="tip" text="Added in 0.3.0" />
+
+```luau
+machine:onEnter(
+	listener: (context: Context, name: Name, run: RunInfo<Name, Data>) -> () -- Called as each state is entered
+): () -> () -- Disconnects the listener
+```
+
+Calls `listener` as each state is entered, after its `onStart` and the [`onEnter`](/types/machines#hooks) hook.
+
+- `listener` — called with:
+  - `context: Context` — the machine's context.
+  - `name: Name` — the state entered.
+  - `run: RunInfo<Name, Data>` — the state's [run](/types/states#runinfo).
+
+Returns a function that disconnects `listener`.
+
+| | Cause | Message |
+| --- | --- | --- |
+| <Badge type="danger" text="Error" /> | `listener` is not a function | `Canopy: onEnter takes a function.` |
+
+### onExit <Badge type="tip" text="Added in 0.3.0" />
+
+```luau
+machine:onExit(
+	listener: (context: Context, name: Name, run: RunInfo<Name, Data>) -> () -- Called as each state is left
+): () -> () -- Disconnects the listener
+```
+
+Calls `listener` as each state is left, after its `onEnd` and the [`onExit`](/types/machines#hooks) hook.
+
+- `listener` — called with:
+  - `context: Context` — the machine's context.
+  - `name: Name` — the state left.
+  - `run: RunInfo<Name, Data>` — the state's [run](/types/states#runinfo).
+
+Returns a function that disconnects `listener`.
+
+| | Cause | Message |
+| --- | --- | --- |
+| <Badge type="danger" text="Error" /> | `listener` is not a function | `Canopy: onExit takes a function.` |
+
+### onChanged <Badge type="tip" text="Added in 0.3.0" />
+
+```luau
+machine:onChanged(
+	listener: (context: Context, path: { Name }, previousPath: { Name }, at: number) -> () -- Called after each move
+): () -> () -- Disconnects the listener
+```
+
+Calls `listener` once after each move, after the [`onChanged`](/types/machines#hooks) hook.
+
+- `listener` — called with:
+  - `context: Context` — the machine's context.
+  - `path: { Name }` — the states it is in now, outermost first.
+  - `previousPath: { Name }` — the states it was in before the move.
+  - `at: number` — the time of the move.
+
+Both paths are copies made once per move and shared by the hook and every listener, so do not change them.
+
+Returns a function that disconnects `listener`.
+
+| | Cause | Message |
+| --- | --- | --- |
+| <Badge type="danger" text="Error" /> | `listener` is not a function | `Canopy: onChanged takes a function.` |
+
+### onEvent <Badge type="tip" text="Added in 0.3.0" />
+
+```luau
+machine:onEvent(
+	listener: (context: Context, entry: TraceEntry<Event, Name, Data>) -> () -- Called after each event and time-up
+): () -> () -- Disconnects the listener
+```
+
+Calls `listener` after each event and time-up, after the [`onEvent`](/types/machines#hooks) hook, whether or not the
+machine keeps a [trace](#tracing).
+
+- `listener` — called with:
+  - `context: Context` — the machine's context.
+  - `entry: TraceEntry<Event, Name, Data>` — a copy of what happened, as a [`TraceEntry`](/types/machines#traceentry).
+
+Returns a function that disconnects `listener`.
+
+| | Cause | Message |
+| --- | --- | --- |
+| <Badge type="danger" text="Error" /> | `listener` is not a function | `Canopy: onEvent takes a function.` |
+
 ## Tracing
 
 When a machine does not do what you expect, the trace says why: each event and time-up, the state whose handler took it,

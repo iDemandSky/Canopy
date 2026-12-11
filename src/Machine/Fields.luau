@@ -23,6 +23,9 @@ export type Queued = {
 -- An event no state took, sent with a `buffer`, tried again until `expiresAt`.
 export type Buffered = { event: any, data: any, expiresAt: number }
 
+-- A function given to `onEnter`, `onExit`, `onChanged` or `onEvent`, until its disconnect is called.
+export type Listener = { call: (...any) -> (), isConnected: boolean }
+
 export type Fields = {
 	identifier: Identifier.MachineIdentifier,
 	tree: Tree.BuiltTree,
@@ -64,6 +67,10 @@ export type Fields = {
 	cueOf: { [Run]: NextCue }?,
 	-- The events kept to try again, oldest first. Made by the first event kept.
 	buffer: { Buffered }?,
+	-- The hooks given in the options, kept while listeners are connected, because `hooks` then calls the listeners too. Made by the first listener.
+	givenHooks: Types.Hooks<any, any, any, any>?,
+	-- The connected listeners of each hook, by the hook's name. Made by the first listener.
+	listenersOf: { [string]: { Listener } }?,
 }
 
 -- A machine as its own functions read it. The public `Types.Machine` is the face callers see.
