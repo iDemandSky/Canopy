@@ -35,8 +35,9 @@ Canopy.setup<<Context, Event, Name, Data, Record, Info>>(
 ): Setup<Context, Event, Name, Data, Record, Info>
 ```
 
-Returns the builders below, a [`Setup`](/types/states#setup) typed with the six types. Give the first five, with `nil` for `Data` or `Record` when you
-don't use them: a type left out is not checked. `Info` may be left out when no state has [`info`](/guide/states#info).
+Returns the builders below, a [`Setup`](/types/states#setup) typed with the six types. Give the first five, with
+`nil` for `Data` or `Record` when you don't use them: a type left out is not checked. `Info` may be left out when no
+state has [`info`](/guide/states#info).
 
 - `options` — a table with:
   - `events: { Event }` — every event the machine can be sent. The type checker checks this list against `Event`,
