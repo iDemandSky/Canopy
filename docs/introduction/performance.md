@@ -11,8 +11,6 @@ with Lest. Each measurement runs over 1000 machines for 21 rounds. The tables gi
 in microseconds for one call, taken as the middle of three runs. Read them as a guide to which calls are cheap and which
 are not: a different machine, or the same machine on another day, gives different numbers.
 
-Recorded on 2026-12-06 at commit `5e3f8c5`, in `benchmarks/0.1.0-regions.json`.
-
 ## What to take from it
 
 - **A machine that is waiting is almost free.** `process` on a machine with nothing due checks one cached time, about
@@ -97,9 +95,8 @@ garbage collection, so the garbage its moves leave would land in another reading
 | In a state with memory | 1359 |
 | With a history | 1903 |
 
-These are about 120 bytes higher than the recording of 2026-12-05. The same code measured again on 2026-12-06
-(`benchmarks/0.1.0-features-again.json`) reads the same as today's, so the difference comes from the Studio version,
-not from Canopy.
+The readings also move with the Studio version: the same code can read about 120 bytes more or less after Studio
+updates.
 
 ## Running the benchmarks
 
