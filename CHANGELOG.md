@@ -3,6 +3,23 @@
 All notable changes to Canopy are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Actors: `S.actor(tree, context, options)` makes a machine that lives on a [Jecs](https://github.com/Ukendio/jecs)
+  entity, beside `S.new`. Its `send` puts the message in a mailbox that is handled on its next step, so actors never
+  run inside each other. `S.send(entity, event, data)` sends to the actor on an entity.
+- `Canopy.actors(world)`: the `Actor` component to query, `inState(name)` for a tag on every actor in a state,
+  `step(now)` to step every actor of the world, `get`, `send` and `getSize`.
+- `Canopy.world`, the world of actors made from a setup given no `world`, and `Canopy.isActor`.
+- `world` in the options of `Canopy.setup`.
+
+### Changed
+
+- Canopy depends on Jecs.
+- `events` in the options of `Canopy.setup` may be left out.
+
 ## [0.2.1] - 2026-12-06
 
 ### Changed

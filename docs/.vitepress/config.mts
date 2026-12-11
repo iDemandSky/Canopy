@@ -35,6 +35,7 @@ export default defineConfig({
           { text: 'History', link: '/guide/history' },
           { text: 'Groups', link: '/guide/groups' },
           { text: 'Parallel regions', link: '/guide/parallel' },
+          { text: 'Actors', link: '/guide/actors' },
           { text: 'Typing', link: '/guide/typing' }
         ]
       },

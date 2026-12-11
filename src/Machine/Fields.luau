@@ -64,6 +64,14 @@ export type Fields = {
 	cueOf: { [Run]: NextCue }?,
 	-- The events kept to try again, oldest first. Made by the first event kept.
 	buffer: { Buffered }?,
+	-- Only on an actor: the messages sent to it, handled on its next `process`.
+	mailbox: { any }?,
+	-- Only on an actor: its world, its entity, and the tag of each state name that is queried with `inState`, shared by every actor of the world.
+	world: any?,
+	entity: any?,
+	tagOf: { [string]: any }?,
+	-- Only on an actor whose entity is being deleted: its states are left without touching the world.
+	isDeleting: boolean?,
 }
 
 -- A machine as its own functions read it. The public `Types.Machine` is the face callers see.

@@ -39,12 +39,13 @@ Returns the builders below, typed with the six types. Give the first five, with 
 don't use them: a type left out is not checked. `Info` may be left out when no state has [`info`](/guide/states#info).
 
 - `options` — a table with:
-  - `events: { Event }` — every event the machine can be sent. The type checker checks this list against `Event`,
+  - `events: { Event }?` — every event the machine can be sent. The type checker checks this list against `Event`,
     but not the keys of an `on` table (see [the known gap](/guide/typing#what-the-analyzer-reports)). With the list,
     [`state`](#state) errors on an `on` key that is not in it, as soon as the state is built, and `send` warns once
     about an event that is not in it and that no state handled.
   - `tags: { string }?` — every [tag](/guide/states#tags) a state may have. With the list, `state` errors on a tag
     that is not in it, and [`hasTag`](/guide/machines#hastag) warns once about a tag that is not in it.
+  - `world: World?` — the Jecs world of the setup's [actors](/guide/actors). `Canopy.world` by default.
 
 ::: code-group
 
@@ -70,6 +71,9 @@ const S = Canopy.setup<<Context, Event, Name, Data, nil>>({
 | <Badge type="danger" text="Error" /> | `options.tags` holds something that is not a string | `Canopy.setup: 'tags' must be a list of the tags' names.` |
 | <Badge type="danger" text="Error" /> | A state's `on` has a key not in `options.events` (from `state` and `withMemory`) | `Canopy.state: '<event>' is not one of the events given to setup.` |
 | <Badge type="warning" text="Warning" /> | `send` was given an event not in `options.events` that no state handled (once per tree and event) | `Canopy: '<event>' is not one of the events given to setup.` |
+| <Badge type="danger" text="Error" /> | `options.world` is not a Jecs world | `Canopy.setup: 'world' must be a Jecs world.` |
+
+`world` was added in 0.3.0. Since then `events` may be left out when only `world` or `tags` is given.
 
 ### Setup type <Badge type="tip" text="Added in 0.1.0" /> <Badge type="warning" text="Changed in 0.2.0" />
 
@@ -84,6 +88,8 @@ type Setup<Context, Event, Name, Data, Record = nil, Info = nil> = {
 	stay: () -> Stay,
 	new: (tree: Tree<Context, Event, Name, Data, Record, Info>, context: Context, options: MachineOptions<Context, Event, Name, Data, Record>?) -> Machine<Context, Event, Name, Data, Record, Info>,
 	restore: (tree: Tree<Context, Event, Name, Data, Record, Info>, context: Context, snapshot: Snapshot<Name, Data>, options: MachineOptions<Context, Event, Name, Data, Record>?) -> Machine<Context, Event, Name, Data, Record, Info>,
+	actor: (tree: Tree<Context, Event, Name, Data, Record, Info>, context: Context, options: ActorOptions<Context, Event, Name, Data, Record>?) -> Actor<Context, Event, Name, Data, Record, Info>,
+	send: (entity: Entity, event: Event, data: Data?, options: SendOptions?) -> boolean,
 	group: () -> Group<Context, Event, Name, Data, Record, Info>,
 	parallel: (regions: { [string]: Tree<Context, Event, Name, Data, Record, Info> }, context: Context, options: MachineOptions<Context, Event, Name, Data, Record>?) -> Parallel<Context, Event, Name, Data, Record, Info>,
 	history: (options: HistoryOptions<Name, Record>?) -> History<Name, Record>,
@@ -98,7 +104,8 @@ type Setup<Context, Event, Name, Data, Record = nil, Info = nil> = {
 - `Info` — the fixed data each state may hold in [`info`](/guide/states#info). Left out or `nil` when no state has it.
 
 [`history`](/guide/history#history) is listed on the History page, [`group`](/guide/groups#group) on the Groups
-page, and [`parallel`](/guide/parallel#parallel) on the Parallel regions page.
+page, [`parallel`](/guide/parallel#parallel) on the Parallel regions page, and [`actor`](/guide/actors#actor) and
+[`send`](/guide/actors#send) on the Actors page.
 
 
 ## state <Badge type="tip" text="Added in 0.1.0" />

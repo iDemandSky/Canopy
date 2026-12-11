@@ -1,5 +1,6 @@
 --- The public types of Canopy. `Context` is the machine's shared data, `Event` the names it can be sent, `Name` the names of its states, `Data` what events and goTos carry, `Memory` a state's own data, and `Record` what a recorded state adds to the history.
 const Identifier = require("./Identifier")
+const Jecs = require("@packages/jecs")
 
 const typing = {}
 
@@ -274,6 +275,37 @@ export type Machine<Context, Event, Name, Data, Record = nil, Info = nil> = {
 	getSnapshot: (self: Machine<Context, Event, Name, Data, Record, Info>) -> Snapshot<Name, Data>,
 }
 
+--- How an actor is made: a machine's options, and the entity to put it on.
+export type ActorOptions<Context, Event, Name, Data, Record = nil> = MachineOptions<Context, Event, Name, Data, Record> & {
+	--- An entity of the world to put the actor on, such as a character's. A new entity by default, deleted again when the actor stops.
+	entity: Jecs.Entity<any>?,
+}
+
+--- A machine on a Jecs entity, made with `actor`. Its `send` puts the message in a mailbox, handled on the next `process` or `step`, so actors never run inside each other. The `Actor` component of its entity holds it.
+export type Actor<Context, Event, Name, Data, Record = nil, Info = nil> = Machine<Context, Event, Name, Data, Record, Info> & {
+	--- The entity it lives on.
+	entity: Jecs.Entity<any>,
+	--- The world of its entity.
+	world: Jecs.World,
+}
+
+--- The actors of one world, from `actors`.
+export type Actors = {
+	world: Jecs.World,
+	--- The component that holds each entity's actor. Query it to read the actors: `world:query(actors.Actor)`.
+	Actor: Jecs.Entity<Actor<any, any, any, any, any, any>>,
+	--- The tag on every actor in the state named `name`, or in a state inside it. Made on first use; from then on actors are tagged as they enter and untagged as they leave.
+	inState: (self: Actors, name: string) -> Jecs.Entity<nil>,
+	--- The actor on `entity`.
+	get: (self: Actors, entity: Jecs.Entity<any>) -> Actor<any, any, any, any, any, any>?,
+	--- Puts the message in the mailbox of the actor on `entity`. Returns whether there was one.
+	send: (self: Actors, entity: Jecs.Entity<any>, event: any, data: any?, options: SendOptions?) -> boolean,
+	--- Processes the actors that poll, that have messages waiting, or whose next duration has ended, then delivers their messages. Returns how many moved.
+	step: (self: Actors, now: number) -> number,
+	--- How many actors are running.
+	getSize: (self: Actors) -> number,
+}
+
 --- Machines processed together, made with `group`. A machine that only waits on a duration costs nothing until it ends.
 export type Group<Context, Event, Name, Data, Record = nil, Info = nil> = {
 	identifier: Identifier.GroupIdentifier,
@@ -332,9 +364,11 @@ export type MemoryBuilder<Context, Event, Name, Data, Memory, Record = nil, Info
 --- How `setup` is called.
 export type SetupOptions<Event> = {
 	--- Every event of the machine. Each `on` key is checked against it when the state is built, and `send` warns once about an event outside it, because the type checker does not check the keys of an `on` table.
-	events: { Event },
+	events: { Event }?,
 	--- Every tag a state may have. Each state's `tags` are checked against it when the state is built, and `hasTag` warns once about a tag outside it.
 	tags: { string }?,
+	--- The Jecs world that `actor` and `send` use. `Canopy.world` by default.
+	world: Jecs.World?,
 }
 
 --- The builders of one kind of machine, made by `setup`.
@@ -370,6 +404,14 @@ export type Setup<Context, Event, Name, Data, Record = nil, Info = nil> = {
 		snapshot: Snapshot<Name, Data>,
 		options: MachineOptions<Context, Event, Name, Data, Record>?
 	) -> Machine<Context, Event, Name, Data, Record, Info>,
+	--- A started actor: a machine on a Jecs entity of the setup's world, with a mailbox. Step it with `Canopy.actors(world):step(now)`, or its own `process`.
+	actor: (
+		tree: Tree<Context, Event, Name, Data, Record, Info>,
+		context: Context,
+		options: ActorOptions<Context, Event, Name, Data, Record>?
+	) -> Actor<Context, Event, Name, Data, Record, Info>,
+	--- Puts a message in the mailbox of the actor on `entity`, in the setup's world. Returns whether there was one.
+	send: (entity: Jecs.Entity<any>, event: Event, data: Data?, options: SendOptions?) -> boolean,
 	--- An empty group, which processes many machines in one call.
 	group: () -> Group<Context, Event, Name, Data, Record, Info>,
 	--- One machine per region, each from its own tree, all on `context`. A state's name must be used once across the regions.
