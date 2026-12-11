@@ -9,6 +9,15 @@ and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 - `machine:onEnter`, `onExit`, `onChanged` and `onEvent`: listen to a machine after it is made, such as from a UI. Each
   returns a function that disconnects the listener. A parallel has them too, listening on every region.
+- `group:pause`, `resume`, `isPaused`, `setTimeScale` and `getTimeScale`: pause or slow every machine in a group, and
+  each one added later. They stack with each machine's own pause and time scale.
+
+### Changed
+
+- A machine paused by both its owner and its group runs again only once both resume it. `machine:isPaused` is `true`
+  while either pauses it.
+- In a group with a time scale, a machine's durations run at its own scale times the group's. `machine:getTimeScale`
+  and its snapshot keep only its own.
 
 ## [0.2.1] - 2026-12-06
 

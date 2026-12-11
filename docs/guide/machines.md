@@ -201,7 +201,7 @@ Freezes every duration at `at`, the last process time by default. While paused, 
 time-ups and no `onProcess`. Events and `goTo` still move the machine, and a state entered while paused starts its
 duration when the machine resumes. Pausing a paused machine does nothing.
 
-### resume <Badge type="tip" text="Added in 0.1.0" />
+### resume <Badge type="tip" text="Added in 0.1.0" /> <Badge type="warning" text="Changed in 0.3.0" />
 
 ```luau
 machine:resume(at: number?): ()
@@ -210,15 +210,20 @@ machine:resume(at: number?): ()
 Unfreezes the durations at `at`, pushing the end of each back by the time it spent paused. An end that had already
 passed before the pause stays where it is, so the next `process` runs its time-up.
 
-### isPaused <Badge type="tip" text="Added in 0.1.0" />
+Changed in 0.3.0: a machine its [group paused](/guide/groups#pause) stays paused until the group resumes too.
+
+### isPaused <Badge type="tip" text="Added in 0.1.0" /> <Badge type="warning" text="Changed in 0.3.0" />
 
 ```luau
 machine:isPaused(): boolean
 ```
 
-Returns whether [`pause`](#pause) was called without a [`resume`](#resume) since.
+Returns whether the durations are frozen: [`pause`](#pause) was called without a [`resume`](#resume) since, or the
+machine's [group is paused](/guide/groups#pause).
 
-### setTimeScale <Badge type="tip" text="Added in 0.1.0" />
+Changed in 0.3.0: also `true` while the group pauses the machine.
+
+### setTimeScale <Badge type="tip" text="Added in 0.1.0" /> <Badge type="warning" text="Changed in 0.3.0" />
 
 ```luau
 machine:setTimeScale(scale: number, at: number?): ()
@@ -227,6 +232,9 @@ machine:setTimeScale(scale: number, at: number?): ()
 Changes how fast durations run from `at` on. `2` makes them run twice as fast and `0.5` half as fast. The time each
 timed state has left is stretched or shrunk to match, and every duration rolled after is divided by `scale`. Set it on
 a paused machine to change the time left that `resume` will start from.
+
+Changed in 0.3.0: in a group with its own [time scale](/guide/groups#settimescale), durations run at `scale` times the
+group's.
 
 | | Cause | Message |
 | --- | --- | --- |
@@ -238,7 +246,7 @@ a paused machine to change the time left that `resume` will start from.
 machine:getTimeScale(): number
 ```
 
-Returns the time scale, `1` unless changed.
+Returns the machine's own time scale, `1` unless changed, without its group's.
 
 ## Reading the machine
 

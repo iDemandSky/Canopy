@@ -1,5 +1,7 @@
 const Identifier = require("./Identifier")
+const Core = require("./Machine/Core")
 const Machine = require("./Machine")
+const Time = require("./Machine/Time")
 const Types = require("./Types")
 
 -- A machine as the group reads it: the fields the machine keeps for an idle `process`.
@@ -30,6 +32,9 @@ type Fields = {
 	due: { Member },
 	dueStamp: { number },
 	pollingList: { Member },
+	-- Whether `pause` holds every member, and the scale every member's own is multiplied by.
+	holdsPause: boolean,
+	timeScale: number,
 }
 
 type Self = typeof(setmetatable({}::Fields, Group))
@@ -139,6 +144,8 @@ function Group.new(): Types.Group<any, any, any, any, any>
 			due = {},
 			dueStamp = {},
 			pollingList = {},
+			holdsPause = false,
+			timeScale = 1,
 		} :: Fields,
 		Group
 	)
@@ -201,6 +208,15 @@ function Group.add(self: Self, machine: Types.Machine<any, any, any, any, any>)
 	member.group = self
 	self.count += 1
 	Group.schedule(self, member)
+
+	-- A machine joins the group's pause and time scale at its own last process time.
+	if self.holdsPause then
+		Time.setGroupPause(member :: any, true, (member :: any).time)
+	end
+
+	if self.timeScale ~= 1 then
+		Time.setGroupScale(member :: any, self.timeScale, (member :: any).time)
+	end
 end
 
 function Group.remove(self: Self, machine: Types.Machine<any, any, any, any, any>)
@@ -214,6 +230,13 @@ function Group.remove(self: Self, machine: Types.Machine<any, any, any, any, any
 	self.count -= 1
 	self.stampOf[member] = nil
 	self.polling[member] = nil
+
+	-- A machine leaves the group's pause and time scale behind. A stopped machine is left alone.
+	Time.setGroupPause(member :: any, false, (member :: any).time)
+
+	if self.timeScale ~= 1 then
+		Time.setGroupScale(member :: any, 1, (member :: any).time)
+	end
 end
 
 function Group.has(self: Self, machine: Types.Machine<any, any, any, any, any>): boolean
@@ -289,6 +312,57 @@ function Group.process(self: Self, now: number): number
 	table.clear(dueStamp)
 
 	return moved
+end
+
+function Group.pause(self: Self, at: number?)
+	if self.holdsPause then
+		return
+	end
+
+	self.holdsPause = true
+
+	-- Listed first, because pausing a machine schedules it again in the group.
+	for _, member in Group.getMachines(self) do
+		const machine: any = member
+
+		Time.setGroupPause(machine, true, at or machine.time)
+	end
+end
+
+function Group.resume(self: Self, at: number?)
+	if not self.holdsPause then
+		return
+	end
+
+	self.holdsPause = false
+
+	for _, member in Group.getMachines(self) do
+		const machine: any = member
+
+		Time.setGroupPause(machine, false, at or machine.time)
+	end
+end
+
+function Group.isPaused(self: Self): boolean
+	return self.holdsPause
+end
+
+function Group.setTimeScale(self: Self, scale: number, at: number?)
+	if not Core.isValidScale(scale) then
+		error("Canopy: the time scale must be more than 0.", 2)
+	end
+
+	self.timeScale = scale
+
+	for _, member in Group.getMachines(self) do
+		const machine: any = member
+
+		Time.setGroupScale(machine, scale, at or machine.time)
+	end
+end
+
+function Group.getTimeScale(self: Self): number
+	return self.timeScale
 end
 
 return table.freeze(Group)

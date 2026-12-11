@@ -53,10 +53,16 @@ export type Fields = {
 	cooldownEndOf: { [string]: number }?,
 	-- The child each `remember` state was last in. Made by the first child left.
 	rememberedOf: { [string]: string }?,
-	-- When `pause` was called, `nil` while running.
+	-- When the durations were frozen, by the machine's own `pause` or its group's, `nil` while running.
 	pausedAt: number?,
-	-- How fast durations run, `nil` for 1.
+	-- Whether the machine's own `pause` holds it, and whether its group's does. It runs again once neither does.
+	isOwnerPaused: boolean?,
+	isGroupPaused: boolean?,
+	-- How fast durations run, the machine's own scale times its group's, `nil` for 1.
 	timeScale: number?,
+	-- The group's scale and the machine's own, kept apart only while the group's is not 1. Without a group scale, `timeScale` is the machine's own.
+	groupTimeScale: number?,
+	ownTimeScale: number?,
 	-- How many trace entries to keep, `nil` to keep none.
 	traceLimit: number?,
 	-- The last `traceLimit` events and time-ups, oldest first.

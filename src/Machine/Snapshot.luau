@@ -1,6 +1,7 @@
 -- Taking a machine's state as plain data, and making a machine again from it.
 const Core = require("./Core")
 const Fields = require("./Fields")
+const Time = require("./Time")
 const Tree = require("../Tree")
 const Types = require("../Types")
 
@@ -40,11 +41,14 @@ function methods.getSnapshot(self: Self): Types.Snapshot<any, any>
 		}
 	end
 
+	-- The machine's own scale, so a group's slow-down does not stay with a restored machine.
+	const ownScale = Time.ownScaleOf(self)
+
 	return {
 		runs = runs,
 		time = self.time,
 		pausedAt = self.pausedAt,
-		timeScale = self.timeScale,
+		timeScale = if ownScale == 1 then nil else ownScale,
 		cooldownEnds = copyOrNil(self.cooldownEndOf),
 		remembered = copyOrNil(self.rememberedOf),
 	}
@@ -142,6 +146,8 @@ const function restore(
 
 	self.time = given.time
 	self.pausedAt = given.pausedAt
+	-- A machine restored paused was paused by its owner, as far as it knows, so its own `resume` runs it again.
+	self.isOwnerPaused = if given.pausedAt ~= nil then true else nil
 	self.timeScale = if given.timeScale == 1 then nil else given.timeScale
 	self.cooldownEndOf = if given.cooldownEnds then table.clone(given.cooldownEnds) else nil
 	self.rememberedOf = if given.remembered then table.clone(given.remembered) else nil

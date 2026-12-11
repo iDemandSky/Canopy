@@ -145,6 +145,131 @@ describe(
 		)
 
 		it(
+			"pauses every machine, and resumes them with their ends pushed back",
+			function()
+				const group = S.group()
+				const machine = S.new(timedTree(1), {})
+
+				group:add(machine)
+				group:pause(0.5)
+				expect(group:isPaused()).toBe(true)
+				expect(machine:isPaused()).toBe(true)
+				expect(group:process(2)).toBe(0)
+				group:resume(2)
+				expect(machine:isPaused()).toBe(false)
+				expect(group:process(2.4)).toBe(0)
+				expect(group:process(2.5)).toBe(1)
+			end
+		)
+
+		it(
+			"keeps a machine paused by its owner when the group resumes",
+			function()
+				const group = S.group()
+				const machine = S.new(timedTree(1), {})
+
+				group:add(machine)
+				group:pause(0)
+				machine:pause(0)
+				group:resume(1)
+				expect(machine:isPaused()).toBe(true)
+				machine:resume(1)
+				expect(machine:isPaused()).toBe(false)
+			end
+		)
+
+		it(
+			"keeps a machine paused by the group when its owner resumes",
+			function()
+				const group = S.group()
+				const machine = S.new(timedTree(1), {})
+
+				group:add(machine)
+				group:pause(0)
+				machine:pause(0)
+				machine:resume(1)
+				expect(machine:isPaused()).toBe(true)
+				group:resume(1)
+				expect(machine:isPaused()).toBe(false)
+			end
+		)
+
+		it(
+			"pauses a machine added while paused, and lets go of one removed",
+			function()
+				const group = S.group()
+				const added = S.new(timedTree(1), {})
+
+				group:pause(0)
+				group:add(added)
+				expect(added:isPaused()).toBe(true)
+				group:remove(added)
+				expect(added:isPaused()).toBe(false)
+			end
+		)
+
+		it(
+			"multiplies each machine's own time scale, and keeps the own scale apart",
+			function()
+				const group = S.group()
+				const machine = S.new(timedTree(4), {})
+
+				machine:setTimeScale(2, 0)
+				group:add(machine)
+				group:setTimeScale(0.5, 0)
+				expect(group:getTimeScale()).toBe(0.5)
+				expect(machine:getTimeScale()).toBe(2)
+				-- 4 seconds at 2 is 2 seconds, and at half speed again 4.
+				expect(group:process(3.9)).toBe(0)
+				expect(group:process(4)).toBe(1)
+				expect(machine:getSnapshot().timeScale).toBe(2)
+			end
+		)
+
+		it(
+			"applies a new own scale on top of the group's",
+			function()
+				const group = S.group()
+				const machine = S.new(timedTree(4), {})
+
+				group:add(machine)
+				group:setTimeScale(2, 0)
+				machine:setTimeScale(2, 0)
+				expect(machine:getTimeScale()).toBe(2)
+				expect(group:process(0.9)).toBe(0)
+				expect(group:process(1)).toBe(1)
+			end
+		)
+
+		it(
+			"takes a machine back to its own scale when removed",
+			function()
+				const group = S.group()
+				const machine = S.new(timedTree(4), {})
+
+				group:setTimeScale(2, 0)
+				group:add(machine)
+				group:remove(machine)
+				expect(machine:getTimeScale()).toBe(1)
+				machine:process(2)
+				expect(machine:isIn("busy")).toBe(true)
+				machine:process(4)
+				expect(machine:isIn("resting")).toBe(true)
+			end
+		)
+
+		it(
+			"refuses a time scale of 0 or less",
+			function()
+				const group = S.group()
+
+				expect(function()
+					group:setTimeScale(0)
+				end).toThrow("must be more than 0")
+			end
+		)
+
+		it(
 			"refuses a machine in another group, and anything not a machine",
 			function()
 				const first = S.group()

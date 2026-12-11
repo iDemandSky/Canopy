@@ -306,6 +306,14 @@ export type Group<Context, Event, Name, Data, Record = nil, Info = nil> = {
 	getSize: (self: Group<Context, Event, Name, Data, Record, Info>) -> number,
 	--- The machines in the group, in no order.
 	getMachines: (self: Group<Context, Event, Name, Data, Record, Info>) -> { Machine<Context, Event, Name, Data, Record, Info> },
+	--- Pauses every machine in the group, and each one added while paused, at `at` (each machine's last process time by default). A machine its owner paused stays paused when the group resumes.
+	pause: (self: Group<Context, Event, Name, Data, Record, Info>, at: number?) -> (),
+	--- Resumes the machines the group paused, unless their owner paused them too.
+	resume: (self: Group<Context, Event, Name, Data, Record, Info>, at: number?) -> (),
+	isPaused: (self: Group<Context, Event, Name, Data, Record, Info>) -> boolean,
+	--- Multiplies the time scale of every machine in the group, and of each one added later, by `scale` from `at` on. More than 0.
+	setTimeScale: (self: Group<Context, Event, Name, Data, Record, Info>, scale: number, at: number?) -> (),
+	getTimeScale: (self: Group<Context, Event, Name, Data, Record, Info>) -> number,
 }
 
 --- Machines that run side by side on one context, one per region, made by `parallel`.
