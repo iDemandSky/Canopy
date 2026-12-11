@@ -69,6 +69,8 @@ export type Fields = {
 	trace: { TraceEntry }?,
 	-- The group that processes this machine, told each time `nextEndsAt` or `isPolling` is read again.
 	group: any?,
+	-- The machines of its group in each state name a query has asked for, shared with the group, so entering or leaving a state updates them. `nil` outside a group.
+	indexOf: { [string]: { [any]: boolean } }?,
 	-- The next cue of each run whose state has a timeline with cues left. Made by the first state entered with one.
 	cueOf: { [Run]: NextCue }?,
 	-- The events kept to try again, oldest first. Made by the first event kept.

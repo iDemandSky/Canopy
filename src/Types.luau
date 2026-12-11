@@ -306,6 +306,14 @@ export type Group<Context, Event, Name, Data, Record = nil, Info = nil> = {
 	getSize: (self: Group<Context, Event, Name, Data, Record, Info>) -> number,
 	--- The machines in the group, in no order.
 	getMachines: (self: Group<Context, Event, Name, Data, Record, Info>) -> { Machine<Context, Event, Name, Data, Record, Info> },
+	--- The machines in the state `name`, or in a state inside it, in no order, in a new list. Indexed from the first call for `name`, so asking again costs only the machines found.
+	getMachinesIn: (self: Group<Context, Event, Name, Data, Record, Info>, name: Name) -> { Machine<Context, Event, Name, Data, Record, Info> },
+	--- How many machines are in the state `name`, or in a state inside it.
+	countIn: (self: Group<Context, Event, Name, Data, Record, Info>, name: Name) -> number,
+	--- The machines with a state on the active path that has `tag`, in no order, in a new list. Checks every machine.
+	getMachinesWithTag: (self: Group<Context, Event, Name, Data, Record, Info>, tag: string) -> { Machine<Context, Event, Name, Data, Record, Info> },
+	--- How many machines have a state on the active path with `tag`. Checks every machine.
+	countWithTag: (self: Group<Context, Event, Name, Data, Record, Info>, tag: string) -> number,
 	--- Pauses every machine in the group, and each one added while paused, at `at` (each machine's last process time by default). A machine its owner paused stays paused when the group resumes.
 	pause: (self: Group<Context, Event, Name, Data, Record, Info>, at: number?) -> (),
 	--- Resumes the machines the group paused, unless their owner paused them too.

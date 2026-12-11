@@ -145,6 +145,127 @@ describe(
 		)
 
 		it(
+			"finds the machines in a state, and keeps the answer up to date as they move",
+			function()
+				const group = S.group()
+				const first = S.new(timedTree(1), {})
+				const second = S.new(timedTree(5), {})
+				const outside = S.new(timedTree(1), {})
+
+				group:add(first)
+				group:add(second)
+				expect(group:countIn("busy")).toBe(2)
+				expect(group:countIn("resting")).toBe(0)
+
+				group:process(1)
+				expect(group:getMachinesIn("resting")).toEqual({
+					first,
+				})
+				expect(group:countIn("busy")).toBe(1)
+
+				first:goTo("busy", nil, 2)
+				outside:goTo("resting", nil, 2)
+				expect(group:countIn("busy")).toBe(2)
+				expect(group:countIn("resting")).toBe(0)
+			end
+		)
+
+		it(
+			"counts a machine in every state on its path",
+			function()
+				const nested = S.tree({
+					initial = "outer",
+					states = {
+						outer = S.state({
+							initial = "inner",
+							states = {
+								inner = S.state({}),
+							},
+						}),
+					},
+				})
+				const group = S.group()
+
+				group:add(S.new(nested, {}))
+				expect(group:countIn("outer")).toBe(1)
+				expect(group:countIn("inner")).toBe(1)
+			end
+		)
+
+		it(
+			"adds a machine to the index when it joins, and drops it when it leaves or stops",
+			function()
+				const group = S.group()
+				const joined = S.new(timedTree(1), {})
+				const removed = S.new(timedTree(1), {})
+				const stopped = S.new(timedTree(1), {})
+
+				expect(group:countIn("busy")).toBe(0)
+				group:add(joined)
+				group:add(removed)
+				group:add(stopped)
+				expect(group:countIn("busy")).toBe(3)
+
+				group:remove(removed)
+				stopped:stop()
+				expect(group:getMachinesIn("busy")).toEqual({
+					joined,
+				})
+
+				-- Moving after leaving does not touch the group's index.
+				removed:goTo("resting")
+				expect(group:countIn("resting")).toBe(0)
+			end
+		)
+
+		it(
+			"finds the machines with a tag on their active path",
+			function()
+				const tagged = S.tree({
+					initial = "free",
+					states = {
+						free = S.state({
+							tags = {
+								"canMove",
+							},
+							on = {
+								stun = "stunned",
+							},
+						}),
+						stunned = S.state({}),
+					},
+				})
+				const group = S.group()
+				const free = S.new(tagged, {})
+				const stunned = S.new(tagged, {})
+
+				group:add(free)
+				group:add(stunned)
+				stunned:send("stun")
+
+				expect(group:getMachinesWithTag("canMove")).toEqual({
+					free,
+				})
+				expect(group:countWithTag("canMove")).toBe(1)
+				expect(group:countWithTag("missing")).toBe(0)
+			end
+		)
+
+		it(
+			"refuses a query without a name or a tag",
+			function()
+				const group = S.group()
+
+				expect(function()
+					group:countIn(1 :: any)
+				end).toThrow("countIn takes a state's name")
+				expect(function()
+					group:getMachinesWithTag(nil :: any)
+				end).toThrow("getMachinesWithTag takes a tag")
+			end
+		)
+
+		it(
 			"pauses every machine, and resumes them with their ends pushed back",
 			function()
 				const group = S.group()

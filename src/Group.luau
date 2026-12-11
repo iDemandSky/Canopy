@@ -10,6 +10,9 @@ type Member = {
 	isPolling: boolean,
 	hasStopped: boolean,
 	group: any,
+	path: { string },
+	tree: any,
+	indexOf: { [string]: { [Member]: boolean } }?,
 	process: (Member, number) -> boolean,
 }
 
@@ -35,6 +38,8 @@ type Fields = {
 	-- Whether `pause` holds every member, and the scale every member's own is multiplied by.
 	holdsPause: boolean,
 	timeScale: number,
+	-- The members in each state name a query has asked for, shared with every member, which updates it as it enters and leaves states.
+	indexOf: { [string]: { [Member]: boolean } },
 }
 
 type Self = typeof(setmetatable({}::Fields, Group))
@@ -146,6 +151,7 @@ function Group.new(): Types.Group<any, any, any, any, any>
 			pollingList = {},
 			holdsPause = false,
 			timeScale = 1,
+			indexOf = {},
 		} :: Fields,
 		Group
 	)
@@ -206,8 +212,17 @@ function Group.add(self: Self, machine: Types.Machine<any, any, any, any, any>)
 	end
 
 	member.group = self
+	member.indexOf = self.indexOf
 	self.count += 1
 	Group.schedule(self, member)
+
+	for _, name in member.path do
+		const index = self.indexOf[name]
+
+		if index then
+			index[member] = true
+		end
+	end
 
 	-- A machine joins the group's pause and time scale at its own last process time.
 	if self.holdsPause then
@@ -227,9 +242,19 @@ function Group.remove(self: Self, machine: Types.Machine<any, any, any, any, any
 	end
 
 	member.group = nil
+	member.indexOf = nil
 	self.count -= 1
 	self.stampOf[member] = nil
 	self.polling[member] = nil
+
+	-- Called by `stop` before the machine leaves its states, so its path still says where it is indexed.
+	for _, name in member.path do
+		const index = self.indexOf[name]
+
+		if index then
+			index[member] = nil
+		end
+	end
 
 	-- A machine leaves the group's pause and time scale behind. A stopped machine is left alone.
 	Time.setGroupPause(member :: any, false, (member :: any).time)
@@ -312,6 +337,98 @@ function Group.process(self: Self, now: number): number
 	table.clear(dueStamp)
 
 	return moved
+end
+
+-- The members in the state `name`, indexed from the first time a query asks, then kept up to date by the members.
+const function indexFor(self: Self, name: string): { [Member]: boolean }
+	const known = self.indexOf[name]
+
+	if known then
+		return known
+	end
+
+	const index: { [Member]: boolean } = {}
+
+	for member in self.stampOf do
+		if table.find(member.path, name) then
+			index[member] = true
+		end
+	end
+
+	self.indexOf[name] = index
+
+	return index
+end
+
+-- Whether the active path of `member` has `tag`, without the warning `hasTag` gives for a tag `setup` was not given.
+const function hasTag(member: Member, tag: string): boolean
+	const leaf = member.path[#member.path]
+
+	if leaf == nil then
+		return false
+	end
+
+	return member.tree.tagsOf[leaf][tag] == true
+end
+
+function Group.getMachinesIn(self: Self, name: string): { Types.Machine<any, any, any, any, any> }
+	if type(name) ~= "string" then
+		error("Canopy: getMachinesIn takes a state's name.", 2)
+	end
+
+	const found: { any } = {}
+
+	for member in indexFor(self, name) do
+		table.insert(found, member)
+	end
+
+	return found
+end
+
+function Group.countIn(self: Self, name: string): number
+	if type(name) ~= "string" then
+		error("Canopy: countIn takes a state's name.", 2)
+	end
+
+	local count = 0
+
+	for _ in indexFor(self, name) do
+		count += 1
+	end
+
+	return count
+end
+
+function Group.getMachinesWithTag(self: Self, tag: string): { Types.Machine<any, any, any, any, any> }
+	if type(tag) ~= "string" then
+		error("Canopy: getMachinesWithTag takes a tag.", 2)
+	end
+
+	const found: { any } = {}
+
+	for member in self.stampOf do
+		if hasTag(member, tag) then
+			table.insert(found, member)
+		end
+	end
+
+	return found
+end
+
+function Group.countWithTag(self: Self, tag: string): number
+	if type(tag) ~= "string" then
+		error("Canopy: countWithTag takes a tag.", 2)
+	end
+
+	local count = 0
+
+	for member in self.stampOf do
+		if hasTag(member, tag) then
+			count += 1
+		end
+	end
+
+	return count
 end
 
 function Group.pause(self: Self, at: number?)

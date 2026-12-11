@@ -115,6 +115,85 @@ group:getMachines(): { Machine<Context, Event, Name, Data, Record, Info> }
 
 Returns a new list of the machines in the group, in no particular order.
 
+## Asking a group <Badge type="tip" text="Added in 0.3.0" />
+
+Find the machines in a state, such as every enemy that is attacking, or that have a tag, such as every one that can be
+hit:
+
+```luau
+for _, enemy in enemies:getMachinesIn("attacking") do
+	warnPlayer(enemy:getContext())
+end
+
+local stunnedCount = enemies:countIn("stunned")
+```
+
+The first time a group is asked for a state, it goes through its machines once and keeps the answer. From then on each
+machine updates it as it enters and leaves that state, so asking again costs only the machines found, and a state no
+one has asked for costs nothing. Tags are read from each machine's active path, so the tag queries go through every
+machine on each call.
+
+A state's name is matched in any tree, as [`isIn`](/guide/machines#isin) matches it: in a group of machines from
+different trees, a name used by two trees finds machines from both.
+
+### getMachinesIn <Badge type="tip" text="Added in 0.3.0" />
+
+```luau
+group:getMachinesIn(
+	name: Name -- The state to look for
+): { Machine<Context, Event, Name, Data, Record, Info> } -- The machines in it, or in a state inside it
+```
+
+Returns a new list of the machines in `name`, or in a state inside it, in no particular order. Changing the list does
+not change the group.
+
+| | Cause | Message |
+| --- | --- | --- |
+| <Badge type="danger" text="Error" /> | `name` is not a string | `Canopy: getMachinesIn takes a state's name.` |
+
+### countIn <Badge type="tip" text="Added in 0.3.0" />
+
+```luau
+group:countIn(
+	name: Name -- The state to look for
+): number -- How many machines are in it, or in a state inside it
+```
+
+Returns how many machines are in `name`, or in a state inside it, without making a list.
+
+| | Cause | Message |
+| --- | --- | --- |
+| <Badge type="danger" text="Error" /> | `name` is not a string | `Canopy: countIn takes a state's name.` |
+
+### getMachinesWithTag <Badge type="tip" text="Added in 0.3.0" />
+
+```luau
+group:getMachinesWithTag(
+	tag: string -- The tag to look for
+): { Machine<Context, Event, Name, Data, Record, Info> } -- The machines with a state on the active path that has it
+```
+
+Returns a new list of the machines that answer `true` to [`hasTag`](/guide/machines#hastag) for `tag`, in no
+particular order. Unlike `hasTag`, it does not warn about a tag that `setup` was not given.
+
+| | Cause | Message |
+| --- | --- | --- |
+| <Badge type="danger" text="Error" /> | `tag` is not a string | `Canopy: getMachinesWithTag takes a tag.` |
+
+### countWithTag <Badge type="tip" text="Added in 0.3.0" />
+
+```luau
+group:countWithTag(
+	tag: string -- The tag to look for
+): number -- How many machines have a state on the active path that has it
+```
+
+Returns how many machines answer `true` to [`hasTag`](/guide/machines#hastag) for `tag`, without making a list.
+
+| | Cause | Message |
+| --- | --- | --- |
+| <Badge type="danger" text="Error" /> | `tag` is not a string | `Canopy: countWithTag takes a tag.` |
+
 ## Pausing and slowing a group
 
 Freeze a whole wave for a pause menu, or slow every enemy for slow motion, without looping over the machines. The group

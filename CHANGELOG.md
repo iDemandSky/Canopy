@@ -11,6 +11,8 @@ and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   returns a function that disconnects the listener. A parallel has them too, listening on every region.
 - `group:pause`, `resume`, `isPaused`, `setTimeScale` and `getTimeScale`: pause or slow every machine in a group, and
   each one added later. They stack with each machine's own pause and time scale.
+- `group:getMachinesIn`, `countIn`, `getMachinesWithTag` and `countWithTag`: find the machines of a group in a state or
+  with a tag. The state queries are indexed from the first time a state is asked for.
 
 ### Changed
 
