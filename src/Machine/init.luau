@@ -2,7 +2,6 @@ const Buffer = require("@self/Buffer")
 const Core = require("@self/Core")
 const Fields = require("@self/Fields")
 const Identifier = require("./Identifier")
-const Listeners = require("@self/Listeners")
 const Queries = require("@self/Queries")
 const Snapshot = require("@self/Snapshot")
 const Time = require("@self/Time")
@@ -71,12 +70,14 @@ function methods.stop(self: Self)
 	end
 end
 
+methods.describe = require("./Describe").describeMachine
+
 --- A machine put back where `snapshot` was taken, without running `onStart`, `record` or hooks. Each state's memory is made again.
 Machine.restore = Snapshot.restore
 
 for _, part in {
 	Buffer.methods,
-	Listeners.methods,
+	require("@self/Listeners").methods,
 	Queries.methods,
 	Snapshot.methods,
 	Time.methods,

@@ -169,6 +169,19 @@ end
 
 :::
 
+To see everything at once, the path, the time left, the tags, the pause and the last events, show
+[`describe`](/guide/machines#describe) above the NPC while you test:
+
+::: code-group
+
+```luau [ServerScriptService/Debug.server.luau]
+RunService.Heartbeat:Connect(function()
+	label.Text = machine:describe(os.clock())
+end)
+```
+
+:::
+
 ## Run two concerns at once
 
 A character that can move and attack at the same time needs a state for every pair in one tree. Split them into

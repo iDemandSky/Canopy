@@ -15,6 +15,8 @@ and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   with a tag. The state queries are indexed from the first time a state is asked for.
 - `tree:encodeSnapshot` and `tree:decodeSnapshot`: pack a snapshot into a `buffer` for the network, and read it back.
   Run data must be nil, a boolean, a number or a string.
+- `machine:describe` and `parallel:describe`: the machine as readable text for debugging, with its path, the time each
+  state has left, its tags, pause, time scale, cooldowns, buffered events and latest trace.
 
 ### Changed
 

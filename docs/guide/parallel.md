@@ -167,6 +167,18 @@ listener from every region. Each raises the same error as the machine's method w
 
 ## Reading the regions
 
+### describe <Badge type="tip" text="Added in 0.3.0" />
+
+```luau
+parallel:describe(
+	now: number? -- The time to measure what is left from; each region's last process time by default
+): string -- Each region as text, under its name
+```
+
+Returns each region under `[name]`, in the order of [`getRegionNames`](#getregionnames), described as
+[`machine:describe`](/guide/machines#describe) describes a machine, indented by two spaces. It raises the same error as
+the machine's method when `now` is not a number.
+
 ### isIn <Badge type="tip" text="Added in 0.1.0" />
 
 ```luau

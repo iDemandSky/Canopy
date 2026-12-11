@@ -130,6 +130,9 @@ machine:onEnter(function(_, name, run)
 	const _name: Name = name
 	const _target: Model? = run.data
 end)
+const _text: string = machine:describe()
+const _regions: string = both:describe(1)
+
 both:onEvent(function(_, entry)
 	const _event: Event? = entry.event
 end)

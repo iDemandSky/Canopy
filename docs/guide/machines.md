@@ -519,6 +519,38 @@ machine:getTrace(count: number?): { TraceEntry<Event, Name, Data> }
 Returns copies of the last `count` entries, or all of those kept, oldest first. Empty unless `options.trace` was given. Each entry is a
 [`TraceEntry`](/types/machines#traceentry).
 
+### describe <Badge type="tip" text="Added in 0.3.0" />
+
+```luau
+machine:describe(
+	now: number? -- The time to measure what is left from; the last process time by default
+): string -- The machine as text, one line per fact
+```
+
+Returns the machine as readable text, to `print` while debugging or to show in a `TextLabel` above an NPC. It lists:
+
+- the path and the time it was described at,
+- each state it is in, indented by depth, with when it was entered, its data, its time left and its next cue,
+- its tags, if any,
+- the pause and who holds it (`own`, `group` or both), and the time scale, when either is set,
+- the cooldowns still running and the buffered events,
+- the last 5 entries of the [trace](#tracing), when one is kept.
+
+A stopped machine is described as `stopped`. While paused, the time left is the time left when the pause began. The text
+is for people: its layout may change between versions, so do not parse it.
+
+```text
+combo > first at 1.25
+  combo: entered 1.00, data "heavy"
+    first: entered 1.00, data "heavy", 1.75s left, next cue in 0.25s
+trace, last 1 of 1:
+  1.00  attack: handled by idle, moved
+```
+
+| | Cause | Message |
+| --- | --- | --- |
+| <Badge type="danger" text="Error" /> | `now` is given and is not a number | `Canopy: describe takes a time in seconds.` |
+
 ## Snapshots
 
 

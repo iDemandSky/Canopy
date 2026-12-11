@@ -276,6 +276,8 @@ export type Machine<Context, Event, Name, Data, Record = nil, Info = nil> = {
 	--- Where the machine stands, as plain data for `restore`.
 
 	getSnapshot: (self: Machine<Context, Event, Name, Data, Record, Info>) -> Snapshot<Name, Data>,
+	--- The machine as readable text, for `print` or a `TextLabel`: where it is, how long each timed state has left at `now` (its last process time by default), and its tags, pause, time scale, cooldowns, buffered events and latest trace.
+	describe: (self: Machine<Context, Event, Name, Data, Record, Info>, now: number?) -> string,
 	--- Calls `listener` as each state is entered, after the `onEnter` hook. Returns a function that disconnects it.
 	onEnter: (
 		self: Machine<Context, Event, Name, Data, Record, Info>,
@@ -362,6 +364,8 @@ export type Parallel<Context, Event, Name, Data, Record = nil, Info = nil> = {
 	--- A snapshot of each region, by its name.
 	getSnapshot: (self: Parallel<Context, Event, Name, Data, Record, Info>) -> { [string]: Snapshot<Name, Data> },
 	getContext: (self: Parallel<Context, Event, Name, Data, Record, Info>) -> Context,
+	--- Each region under its name, described as `Machine.describe` describes a machine.
+	describe: (self: Parallel<Context, Event, Name, Data, Record, Info>, now: number?) -> string,
 	--- Listens to `onEnter` on every region. Returns a function that disconnects it from all of them.
 	onEnter: (
 		self: Parallel<Context, Event, Name, Data, Record, Info>,

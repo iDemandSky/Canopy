@@ -1,3 +1,4 @@
+const Describe = require("./Describe")
 const Identifier = require("./Identifier")
 const Machine = require("./Machine")
 const Tree = require("./Tree")
@@ -229,6 +230,10 @@ function Parallel.getSnapshot(self: Self): { [string]: Types.Snapshot<any, any> 
 	end
 
 	return snapshots
+end
+
+function Parallel.describe(self: Self, now: number?): string
+	return Describe.describeRegions(self.machineOf, self.names, now)
 end
 
 function Parallel.getContext(self: Self): any
