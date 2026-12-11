@@ -27,7 +27,7 @@ pesde add idemandsky/canopy
 
 ```toml [wally.toml]
 [dependencies]
-Canopy = "idemandsky/canopy@0.2.1"
+Canopy = "idemandsky/canopy@0.3.0"
 ```
 
 :::

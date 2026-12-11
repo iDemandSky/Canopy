@@ -3,7 +3,7 @@
 All notable changes to Canopy are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.3.0] - 2026-12-11
 
 ### Added
 
@@ -24,6 +24,9 @@ and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   while either pauses it.
 - In a group with a time scale, a machine's durations run at its own scale times the group's. `machine:getTimeScale`
   and its snapshot keep only its own.
+- A snapshot keeps only the owner's pause. A machine that only its group pauses is saved as if it resumed at its last
+  process time.
+- The README lists the new features, and links to the Typing page at its new place.
 
 ## [0.2.1] - 2026-12-06
 
@@ -64,6 +67,7 @@ The first release.
 - `Canopy.isState`, `isTree`, `isGoTo`, `isStay`, `isMachine`, `isHistory`, `isGroup`, `isParallel` and
   `isValidDuration`: check what a value is.
 
+[0.3.0]: https://github.com/iDemandSky/Canopy/releases/tag/v0.3.0
 [0.2.1]: https://github.com/iDemandSky/Canopy/releases/tag/v0.2.1
 [0.2.0]: https://github.com/iDemandSky/Canopy/releases/tag/v0.2.0
 [0.1.0]: https://github.com/iDemandSky/Canopy/releases/tag/v0.1.0
