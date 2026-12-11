@@ -3,19 +3,6 @@
 All notable changes to Canopy are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
-
-### Added
-
-- Actors: `S.actor(tree, context, options)` makes a machine with an id and a mailbox, beside `S.new`. Its `send`
-  puts the message in the mailbox, handled on its next step, so actors never run inside each other.
-  `S.send(id, event, data)` and `Canopy.send` send to an actor by id.
-- `Canopy.step(now)` steps every actor that is due, `Canopy.getActor(id)` finds one, and `Canopy.getActorCount()`
-  counts them.
-- `Canopy.query()`: find running actors with `inState`, `hasTag`, `ofTree` and `where`, and read them with
-  `for id, actor in query do`, `getActors` or `count`.
-- `Canopy.isActor` and `Canopy.isQuery`.
-
 ## [0.2.1] - 2026-12-06
 
 ### Changed

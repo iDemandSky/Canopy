@@ -177,9 +177,9 @@ Every type Canopy exports, by the page that lists it. Write `Canopy.<Type>` to n
 | Page | Types |
 | --- | --- |
 | [State types](/types/states) | [`Setup`](/types/states#setup), [`SetupOptions`](/types/states#setupoptions), [`MemoryBuilder`](/types/states#memorybuilder), [`StateDefinition`](/types/states#statedefinition), [`State`](/types/states#state), [`TreeDefinition`](/types/states#treedefinition), [`Handler`](/types/states#handler), [`Run`](/types/states#run), [`RunInfo`](/types/states#runinfo), [`GoTo`](/types/states#goto), [`Stay`](/types/states#stay), [`Duration`](/types/states#duration) |
-| [Machine types](/types/machines) | [`MachineOptions`](/types/machines#machineoptions), [`Hooks`](/types/machines#hooks), [`SendOptions`](/types/machines#sendoptions), [`Snapshot` and `SnapshotRun`](/types/machines#snapshot), [`TraceEntry`](/types/machines#traceentry), [`Actor`](/types/machines#actor), [`ActorQuery`](/types/machines#actorquery) |
+| [Machine types](/types/machines) | [`MachineOptions`](/types/machines#machineoptions), [`Hooks`](/types/machines#hooks), [`SendOptions`](/types/machines#sendoptions), [`Snapshot` and `SnapshotRun`](/types/machines#snapshot), [`TraceEntry`](/types/machines#traceentry) |
 | [History types](/types/history) | [`HistoryOptions`](/types/history#historyoptions), [`HistoryEntry`](/types/history#historyentry) |
 
 The objects Canopy builds are typed too. Their methods are listed in the guide: [`Tree`](/guide/trees),
-[`Machine`](/guide/machines), [`Group`](/guide/groups), [`Parallel`](/guide/parallel), [`History`](/guide/history)
-and [`Actor`](/guide/actors).
+[`Machine`](/guide/machines), [`Group`](/guide/groups), [`Parallel`](/guide/parallel)
+and [`History`](/guide/history).

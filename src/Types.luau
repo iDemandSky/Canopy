@@ -274,28 +274,6 @@ export type Machine<Context, Event, Name, Data, Record = nil, Info = nil> = {
 	getSnapshot: (self: Machine<Context, Event, Name, Data, Record, Info>) -> Snapshot<Name, Data>,
 }
 
---- A machine with an id and a mailbox, made with `actor`. Its `send` puts the message in the mailbox, handled on the next `Canopy.step` or `process`, so actors never run inside each other.
-export type Actor<Context, Event, Name, Data, Record = nil, Info = nil> = Machine<Context, Event, Name, Data, Record, Info> & {
-	--- Its id, unique among every actor made since the game started. Never reused.
-	getId: (self: Machine<Context, Event, Name, Data, Record, Info>) -> number,
-}
-
---- The running actors that match some conditions, made with `Canopy.query`. Each narrowing returns a new query, so a query can be kept and read every frame. Iterate it with `for id, actor in query do`.
-export type ActorQuery = {
-	identifier: Identifier.QueryIdentifier,
-	--- Only actors in the state named `name`, or in a state inside it. The first state named is indexed, so it costs nothing to find.
-	inState: (self: ActorQuery, name: string) -> ActorQuery,
-	--- Only actors with a state on the active path that has `tag`.
-	hasTag: (self: ActorQuery, tag: string) -> ActorQuery,
-	--- Only actors made from `tree`.
-	ofTree: (self: ActorQuery, tree: Tree<any, any, any, any, any, any>) -> ActorQuery,
-	--- Only actors for which `filter` returns `true`, such as by their context.
-	where: (self: ActorQuery, filter: (actor: Actor<any, any, any, any, any, any>) -> boolean) -> ActorQuery,
-	--- The actors that match, lowest id first, in a new list.
-	getActors: (self: ActorQuery) -> { Actor<any, any, any, any, any, any> },
-	count: (self: ActorQuery) -> number,
-}
-
 --- Machines processed together, made with `group`. A machine that only waits on a duration costs nothing until it ends.
 export type Group<Context, Event, Name, Data, Record = nil, Info = nil> = {
 	identifier: Identifier.GroupIdentifier,
@@ -392,14 +370,6 @@ export type Setup<Context, Event, Name, Data, Record = nil, Info = nil> = {
 		snapshot: Snapshot<Name, Data>,
 		options: MachineOptions<Context, Event, Name, Data, Record>?
 	) -> Machine<Context, Event, Name, Data, Record, Info>,
-	--- A started actor: a machine with an id and a mailbox, stepped with every other actor by `Canopy.step`.
-	actor: (
-		tree: Tree<Context, Event, Name, Data, Record, Info>,
-		context: Context,
-		options: MachineOptions<Context, Event, Name, Data, Record>?
-	) -> Actor<Context, Event, Name, Data, Record, Info>,
-	--- Puts a message in the mailbox of the actor with `id`. Returns whether there was one.
-	send: (id: number, event: Event, data: Data?, options: SendOptions?) -> boolean,
 	--- An empty group, which processes many machines in one call.
 	group: () -> Group<Context, Event, Name, Data, Record, Info>,
 	--- One machine per region, each from its own tree, all on `context`. A state's name must be used once across the regions.

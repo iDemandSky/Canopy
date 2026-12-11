@@ -48,16 +48,6 @@ const function enter(self: Self, name: string, data: any, at: number)
 	table.insert(self.path, name)
 	table.insert(self.runs, run)
 
-	const indexOf = self.indexOf
-
-	if indexOf then
-		const index = indexOf[name]
-
-		if index then
-			index[self] = true
-		end
-	end
-
 	const cues = state.cues
 
 	if cues then
@@ -99,15 +89,6 @@ const function exitLast(self: Self, at: number)
 	const state: State = self.tree.stateOf[name]
 	const entryOf = self.entryOf
 	const entry = entryOf and entryOf[run]
-	const indexOf = self.indexOf
-
-	if indexOf then
-		const index = indexOf[name]
-
-		if index then
-			index[self] = nil
-		end
-	end
 
 	if entryOf and entry then
 		entry.leftAt = at
@@ -603,13 +584,6 @@ const function refresh(self: Self)
 		isPolling = true
 	end
 
-	-- An actor with messages waiting is processed on the next step, paused or not.
-	const mailbox = self.mailbox
-
-	if mailbox and #mailbox > 0 then
-		isPolling = true
-	end
-
 	self.nextEndsAt = nextEndsAt
 	self.isPolling = isPolling
 	self.isStale = false
@@ -937,6 +911,5 @@ return table.freeze({
 	refresh = refresh,
 	settle = settle,
 	isValidScale = isValidScale,
-	isValidBuffer = isValidBuffer,
 	build = build,
 })

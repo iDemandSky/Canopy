@@ -33,8 +33,6 @@ state.
 - **Input buffering.** An event sent with a buffer is kept and tried again until a state takes it or the buffer runs out.
 - **History.** Record the states you choose with the data they were given, and check the sequence, such as the skills
   of a combo before an ultimate.
-- **Actors.** Make an actor beside a machine with `S.actor`. It has an id, takes messages in a mailbox handled on its
-  next step, and is found with queries, such as every actor in `attacking`.
 - **Parallel regions.** Run several trees side by side on one context, such as movement and combat.
 - **One tree, many machines.** Build a tree once and share it. Each owner gets its own machine, which reads no clock
   and is driven by the time you pass it. A machine that is waiting costs about 0.05 µs per `process`.

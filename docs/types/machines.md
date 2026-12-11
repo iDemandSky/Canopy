@@ -1,6 +1,6 @@
 ---
 title: Machine types
-description: The types of machine options, hooks, snapshots, traces and actors.
+description: The types of machine options, hooks, snapshots and traces.
 outline: [2, 3]
 ---
 
@@ -120,19 +120,3 @@ type TraceEntry<Event, Name, Data> = {
 | `at` | The time of the event, or the end of the duration for a time-up. |
 | `handledBy` | The state whose handler took it, `nil` when no state did. |
 | `hasMoved` | Whether the machine moved. |
-
-## Actor <Badge type="tip" text="Added in 0.3.0" />
-
-```luau
-type Actor<Context, Event, Name, Data, Record = nil, Info = nil> = Machine<Context, Event, Name, Data, Record, Info> & {
-	getId: (self) -> number,
-}
-```
-
-A [machine](/guide/machines) with an id and a mailbox, made with [`S.actor`](/guide/actors#actor). Its methods are listed on
-the [Actors](/guide/actors) page.
-
-## ActorQuery <Badge type="tip" text="Added in 0.3.0" />
-
-The running actors that match some conditions, made with [`Canopy.query`](/guide/actors#query). Each narrowing returns
-a new query. Its methods are listed under [`query`](/guide/actors#query).

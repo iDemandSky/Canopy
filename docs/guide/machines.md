@@ -443,6 +443,6 @@ fields are listed under [`Snapshot`](/types/machines#snapshot).
 
 ## Options
 
-`S.new`, `S.restore` and `S.actor` take [`MachineOptions`](/types/machines#machineoptions): the start time,
+`S.new` and `S.restore` take [`MachineOptions`](/types/machines#machineoptions): the start time,
 [hooks](/types/machines#hooks), a seeded `Random`, the move limit, a [history](/guide/history), the time scale and the
 [trace](#tracing) length. Their types are on the [Machines types](/types/machines) page.
