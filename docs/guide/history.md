@@ -76,7 +76,7 @@ Makes an empty history. Pass it to [`S.new`](/guide/setup#new) in `options.histo
 when the states need to read it. The history belongs to you, not to the machine: keep it to remember a combo across a
 respawn, when the character gets a new machine.
 
-- `options` — a table with:
+- `options` — a [`HistoryOptions`](/types/history#historyoptions) table with:
   - `limit: number?` — how many entries it keeps, dropping the oldest. `16` by default.
   - `entries: { HistoryEntry<Name, Record> }?` — entries to start with, oldest first, such as those
     [`getEntries`](#getentries) returned on the server, to go with a [restored](/guide/setup#restore) machine. Each is
@@ -180,24 +180,3 @@ history:clear(): ()
 ```
 
 Removes every entry, for example when a combo should start over.
-
-### HistoryEntry <Badge type="tip" text="Added in 0.1.0" />
-
-```luau
-type HistoryEntry<Name, Record> = {
-	name: Name,
-	record: Record,
-	enteredAt: number,
-	leftAt: number?,
-}
-```
-
-| Field | Type | Description |
-| --- | --- | --- |
-| `name` | `Name` | The recorded state. |
-| `record` | `Record` | What the state's `record` returned on entry. |
-| `enteredAt` | `number` | When the state was entered. |
-| `leftAt` | `number?` | When the state was left, or `nil` while the machine is still in it. |
-
-Use `enteredAt` and `leftAt` to require that a sequence was done quickly enough. See the
-[Combo](/examples/combo) example.

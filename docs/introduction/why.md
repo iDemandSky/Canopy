@@ -20,7 +20,7 @@ Canopy is worth using when:
 
 - States **group naturally**, such as the phases of a move inside `usingMove`, or `chasing` and `attacking` inside
   `fighting`.
-- Several states **share handlers**, which belong on their superstate instead of being copied.
+- Several states **share handlers**, which belong on their parent state instead of being copied.
 - States **end on a timer**, such as a stun, a wind-up, or a rest with a random length.
 - Many owners, such as every enemy in a server, **share one design** but keep their own state.
 - You want the analyzer to catch a **misspelt state or event** before the game runs.
@@ -35,7 +35,7 @@ Canopy is worth using when:
 
 | By hand | With Canopy |
 | --- | --- |
-| Copy the handler for a shared event onto every state that needs it | Put it once on the superstate, and every child passes the event up to it |
+| Copy the handler for a shared event onto every state that needs it | Put it once on the parent state, and every child passes the event up to it |
 | Keep a timer per state and check it every frame | Give the state a `duration` and handle `onTimeUp` |
 | Remember to reset a state's variables each time it starts | Its [memory](/guide/setup#withmemory) is made fresh on each entry |
 | Work out which cleanup to run when jumping between distant states | A move leaves exactly the states it no longer needs, innermost first |

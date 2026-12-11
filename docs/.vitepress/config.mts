@@ -34,8 +34,16 @@ export default defineConfig({
           { text: 'Trees', link: '/guide/trees' },
           { text: 'History', link: '/guide/history' },
           { text: 'Groups', link: '/guide/groups' },
-          { text: 'Parallel regions', link: '/guide/parallel' },
-          { text: 'Typing', link: '/guide/typing' }
+          { text: 'Parallel regions', link: '/guide/parallel' }
+        ]
+      },
+      {
+        text: 'Types',
+        items: [
+          { text: 'Typing', link: '/types/typing' },
+          { text: 'State types', link: '/types/states' },
+          { text: 'Machine types', link: '/types/machines' },
+          { text: 'History types', link: '/types/history' }
         ]
       },
       {

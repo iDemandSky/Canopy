@@ -7,7 +7,7 @@ outline: [2, 3]
 # Machines
 
 A machine is made from a tree with [`S.new`](/guide/setup#new). It keeps the states it is in and one
-[run](/guide/typing#run) for each, and it reads no clock: every call that moves it uses the time you pass, or the time
+[run](/types/states#run) for each, and it reads no clock: every call that moves it uses the time you pass, or the time
 of the last `process`.
 
 The examples on this page use a machine like this:
@@ -201,7 +201,7 @@ Freezes every duration at `at`, the last process time by default. While paused, 
 time-ups and no `onProcess`. Events and `goTo` still move the machine, and a state entered while paused starts its
 duration when the machine resumes. Pausing a paused machine does nothing.
 
-### resume <Badge type="tip" text="Added in 0.1.0" />
+### resume <Badge type="tip" text="Added in 0.1.0" /> <Badge type="warning" text="Changed in 0.3.0" />
 
 ```luau
 machine:resume(at: number?): ()
@@ -210,15 +210,20 @@ machine:resume(at: number?): ()
 Unfreezes the durations at `at`, pushing the end of each back by the time it spent paused. An end that had already
 passed before the pause stays where it is, so the next `process` runs its time-up.
 
-### isPaused <Badge type="tip" text="Added in 0.1.0" />
+Changed in 0.3.0: a machine its [group paused](/guide/groups#pause) stays paused until the group resumes too.
+
+### isPaused <Badge type="tip" text="Added in 0.1.0" /> <Badge type="warning" text="Changed in 0.3.0" />
 
 ```luau
 machine:isPaused(): boolean
 ```
 
-Returns whether [`pause`](#pause) was called without a [`resume`](#resume) since.
+Returns whether the durations are frozen: [`pause`](#pause) was called without a [`resume`](#resume) since, or the
+machine's [group is paused](/guide/groups#pause).
 
-### setTimeScale <Badge type="tip" text="Added in 0.1.0" />
+Changed in 0.3.0: also `true` while the group pauses the machine.
+
+### setTimeScale <Badge type="tip" text="Added in 0.1.0" /> <Badge type="warning" text="Changed in 0.3.0" />
 
 ```luau
 machine:setTimeScale(scale: number, at: number?): ()
@@ -227,6 +232,9 @@ machine:setTimeScale(scale: number, at: number?): ()
 Changes how fast durations run from `at` on. `2` makes them run twice as fast and `0.5` half as fast. The time each
 timed state has left is stretched or shrunk to match, and every duration rolled after is divided by `scale`. Set it on
 a paused machine to change the time left that `resume` will start from.
+
+Changed in 0.3.0: in a group with its own [time scale](/guide/groups#settimescale), durations run at `scale` times the
+group's.
 
 | | Cause | Message |
 | --- | --- | --- |
@@ -238,7 +246,7 @@ a paused machine to change the time left that `resume` will start from.
 machine:getTimeScale(): number
 ```
 
-Returns the time scale, `1` unless changed.
+Returns the machine's own time scale, `1` unless changed, without its group's.
 
 ## Reading the machine
 
@@ -322,7 +330,7 @@ Returns the innermost state the machine is in, or `nil` once it has stopped.
 machine:getRun(name: Name): RunInfo<Name, Data>?
 ```
 
-Returns the [run](/guide/typing#runinfo) of `name` while the machine is in it, or `nil`. A state's memory is its own,
+Returns the [run](/types/states#runinfo) of `name` while the machine is in it, or `nil`. A state's memory is its own,
 so it is not included.
 
 ### isCoolingDown <Badge type="tip" text="Added in 0.1.0" />
@@ -375,11 +383,116 @@ machine:getHistory(): History<Name, Record>?
 
 Returns the [history](/guide/history) given in its options, or `nil`.
 
+## Listening <Badge type="tip" text="Added in 0.3.0" />
+
+[Hooks](/types/machines#hooks) are given when the machine is made. To listen later, such as from a UI that mounts after
+the machine exists, connect a listener. Each takes the same arguments as the hook of the same name, runs after it, and
+returns a function that disconnects it. Disconnecting twice does nothing.
+
+```luau
+local disconnect = machine:onChanged(function(context, path, previousPath, at)
+	label.Text = table.concat(path, " > ")
+end)
+
+-- When the UI unmounts:
+disconnect()
+```
+
+Listeners run in the order they were connected. One disconnected while the others are being called is not called. A
+machine with no listeners left calls only its hooks again, so listening costs nothing once everything has disconnected.
+
+### onEnter <Badge type="tip" text="Added in 0.3.0" />
+
+```luau
+machine:onEnter(
+	listener: (context: Context, name: Name, run: RunInfo<Name, Data>) -> () -- Called as each state is entered
+): () -> () -- Disconnects the listener
+```
+
+Calls `listener` as each state is entered, after its `onStart` and the [`onEnter`](/types/machines#hooks) hook.
+
+- `listener` — called with:
+  - `context: Context` — the machine's context.
+  - `name: Name` — the state entered.
+  - `run: RunInfo<Name, Data>` — the state's [run](/types/states#runinfo).
+
+Returns a function that disconnects `listener`.
+
+| | Cause | Message |
+| --- | --- | --- |
+| <Badge type="danger" text="Error" /> | `listener` is not a function | `Canopy: onEnter takes a function.` |
+
+### onExit <Badge type="tip" text="Added in 0.3.0" />
+
+```luau
+machine:onExit(
+	listener: (context: Context, name: Name, run: RunInfo<Name, Data>) -> () -- Called as each state is left
+): () -> () -- Disconnects the listener
+```
+
+Calls `listener` as each state is left, after its `onEnd` and the [`onExit`](/types/machines#hooks) hook.
+
+- `listener` — called with:
+  - `context: Context` — the machine's context.
+  - `name: Name` — the state left.
+  - `run: RunInfo<Name, Data>` — the state's [run](/types/states#runinfo).
+
+Returns a function that disconnects `listener`.
+
+| | Cause | Message |
+| --- | --- | --- |
+| <Badge type="danger" text="Error" /> | `listener` is not a function | `Canopy: onExit takes a function.` |
+
+### onChanged <Badge type="tip" text="Added in 0.3.0" />
+
+```luau
+machine:onChanged(
+	listener: (context: Context, path: { Name }, previousPath: { Name }, at: number) -> () -- Called after each move
+): () -> () -- Disconnects the listener
+```
+
+Calls `listener` once after each move, after the [`onChanged`](/types/machines#hooks) hook.
+
+- `listener` — called with:
+  - `context: Context` — the machine's context.
+  - `path: { Name }` — the states it is in now, outermost first.
+  - `previousPath: { Name }` — the states it was in before the move.
+  - `at: number` — the time of the move.
+
+Both paths are copies made once per move and shared by the hook and every listener, so do not change them.
+
+Returns a function that disconnects `listener`.
+
+| | Cause | Message |
+| --- | --- | --- |
+| <Badge type="danger" text="Error" /> | `listener` is not a function | `Canopy: onChanged takes a function.` |
+
+### onEvent <Badge type="tip" text="Added in 0.3.0" />
+
+```luau
+machine:onEvent(
+	listener: (context: Context, entry: TraceEntry<Event, Name, Data>) -> () -- Called after each event and time-up
+): () -> () -- Disconnects the listener
+```
+
+Calls `listener` after each event and time-up, after the [`onEvent`](/types/machines#hooks) hook, whether or not the
+machine keeps a [trace](#tracing).
+
+- `listener` — called with:
+  - `context: Context` — the machine's context.
+  - `entry: TraceEntry<Event, Name, Data>` — a copy of what happened, as a [`TraceEntry`](/types/machines#traceentry).
+
+Returns a function that disconnects `listener`.
+
+| | Cause | Message |
+| --- | --- | --- |
+| <Badge type="danger" text="Error" /> | `listener` is not a function | `Canopy: onEvent takes a function.` |
+
 ## Tracing
 
 When a machine does not do what you expect, the trace says why: each event and time-up, the state whose handler took it,
 and whether the machine moved. An event no state handles shows up with `handledBy = nil`. Keep the last entries with
-`options.trace`, or get each one as it happens with the [`onEvent`](#hooks) hook. A machine with neither does no work
+`options.trace`, or get each one as it happens with the [`onEvent`](/types/machines#hooks) hook. A machine with neither does no work
 for it.
 
 ::: code-group
@@ -403,29 +516,40 @@ end
 machine:getTrace(count: number?): { TraceEntry<Event, Name, Data> }
 ```
 
-Returns copies of the last `count` entries, or all of those kept, oldest first. Empty unless `options.trace` was given.
+Returns copies of the last `count` entries, or all of those kept, oldest first. Empty unless `options.trace` was given. Each entry is a
+[`TraceEntry`](/types/machines#traceentry).
 
-### TraceEntry <Badge type="tip" text="Added in 0.1.0" />
+### describe <Badge type="tip" text="Added in 0.3.0" />
 
 ```luau
-type TraceEntry<Event, Name, Data> = {
-	event: Event?,
-	isTimeUp: boolean,
-	data: Data?,
-	at: number,
-	handledBy: Name?,
-	hasMoved: boolean,
-}
+machine:describe(
+	now: number? -- The time to measure what is left from; the last process time by default
+): string -- The machine as text, one line per fact
 ```
 
-| Field | Description |
-| --- | --- |
-| `event` | The event sent, `nil` for a time-up. |
-| `isTimeUp` | Whether this was the end of a duration rather than an event. |
-| `data` | The event's data. |
-| `at` | The time of the event, or the end of the duration for a time-up. |
-| `handledBy` | The state whose handler took it, `nil` when no state did. |
-| `hasMoved` | Whether the machine moved. |
+Returns the machine as readable text, to `print` while debugging or to show in a `TextLabel` above an NPC. It lists:
+
+- the path and the time it was described at,
+- each state it is in, indented by depth, with when it was entered, its data, its time left and its next cue,
+- its tags, if any,
+- the pause and who holds it (`own`, `group` or both), and the time scale, when either is set,
+- the cooldowns still running and the buffered events,
+- the last 5 entries of the [trace](#tracing), when one is kept.
+
+A stopped machine is described as `stopped`. While paused, the time left is the time left when the pause began. The text
+is for people: its layout may change between versions, so do not parse it.
+
+```text
+combo > first at 1.25
+  combo: entered 1.00, data "heavy"
+    first: entered 1.00, data "heavy", 1.75s left, next cue in 0.25s
+trace, last 1 of 1:
+  1.00  attack: handled by idle, moved
+```
+
+| | Cause | Message |
+| --- | --- | --- |
+| <Badge type="danger" text="Error" /> | `now` is given and is not a number | `Canopy: describe takes a time in seconds.` |
 
 ## Snapshots
 
@@ -459,84 +583,31 @@ end)
 machine:getSnapshot(): Snapshot<Name, Data>
 ```
 
-Returns where the machine stands. Each call makes new tables, so changing a snapshot does not change the machine.
+Returns where the machine stands. Each call makes new tables, so changing a snapshot does not change the machine. Its
+fields are listed under [`Snapshot`](/types/machines#snapshot).
 
-### Snapshot <Badge type="tip" text="Added in 0.1.0" />
+To send many machines often, pack each snapshot into a `buffer` with
+[`tree:encodeSnapshot`](/guide/trees#encodesnapshot), and read it back on the client with
+[`tree:decodeSnapshot`](/guide/trees#decodesnapshot):
 
-```luau
-type Snapshot<Name, Data> = {
-	runs: { SnapshotRun<Name, Data> },
-	time: number,
-	pausedAt: number?,
-	timeScale: number?,
-	cooldownEnds: { [Name]: number }?,
-	remembered: { [Name]: Name }?,
-}
+::: code-group
 
-type SnapshotRun<Name, Data> = {
-	name: Name,
-	data: Data?,
-	startedAt: number,
-	endsAt: number?,
-	isTimeUp: boolean,
-	cue: number?,
-	cueAt: number?,
-}
+```luau [ServerScriptService/Enemies.server.luau]
+remote:FireAllClients(enemyId, EnemyStates.tree:encodeSnapshot(machine:getSnapshot()))
 ```
 
-| Field | Description |
-| --- | --- |
-| `runs` | The runs of the states the machine is in, outermost first. A run's `endsAt` is `nil` for a state with no duration, because `math.huge` cannot be saved as JSON. A run's `cue` and `cueAt` are the next cue of its [timeline](/guide/states#timelines) and when it runs, `nil` once every cue has run. |
-| `time` | The last process time. |
-| `pausedAt` | When the machine was [paused](#pause), `nil` while running. |
-| `timeScale` | The [time scale](#settimescale), `nil` for 1. |
-| `cooldownEnds` | When each state left with a [cooldown](/guide/states#cooldowns) can be entered again. |
-| `remembered` | The child each [`remember`](/guide/states#remembering-a-child) state was last in. |
+```luau [StarterPlayerScripts/Enemies.client.luau]
+remote.OnClientEvent:Connect(function(enemyId, packed)
+	local snapshot = EnemyStates.tree:decodeSnapshot(packed)
+
+	machines[enemyId] = S.restore(EnemyStates.tree, contextOf(enemyId), snapshot)
+end)
+```
+
+:::
 
 ## Options
 
-
-### MachineOptions <Badge type="tip" text="Added in 0.1.0" />
-
-```luau
-type MachineOptions<Context, Event, Name, Data, Record = nil> = {
-	at: number?,
-	hooks: Hooks<Context, Event, Name, Data>?,
-	random: Random?,
-	maxMoves: number?,
-	history: History<Name, Record>?,
-	timeScale: number?,
-	trace: number?,
-}
-```
-
-| Field | Type | Default | Description |
-| --- | --- | --- | --- |
-| `at` | `number?` | `0` | The start time. Pass the clock you will pass to `process`. |
-| `hooks` | [`Hooks`](#hooks)`?` | `{}` | Functions told about each move. |
-| `random` | `Random?` | `math.random` | Rolls `{ min, max }` durations. Pass a seeded `Random` for repeatable runs. |
-| `maxMoves` | `number?` | `16` | How many moves one `process` may make, so states that send each other back and forth cannot hang. |
-| `history` | [`History`](/guide/history)`?` | `nil` | Where the entries of recorded states go. Without one, nothing is recorded. |
-| `timeScale` | `number?` | `1` | How fast durations run. See [Pausing and slowing](#pausing-and-slowing). |
-| `trace` | `number?` | `nil` | How many events and time-ups to keep for [`getTrace`](#gettrace). None by default. |
-
-
-### Hooks <Badge type="tip" text="Added in 0.1.0" />
-
-```luau
-type Hooks<Context, Event, Name, Data> = {
-	onEnter: ((context: Context, name: Name, run: RunInfo<Name, Data>) -> ())?,
-	onExit: ((context: Context, name: Name, run: RunInfo<Name, Data>) -> ())?,
-	onChanged: ((context: Context, path: { Name }, previousPath: { Name }, at: number) -> ())?,
-	onEvent: ((context: Context, entry: TraceEntry<Event, Name, Data>) -> ())?,
-}
-```
-
-Hooks tell the owner what the machine does, without adding code to every state. Use them to play animations, replicate
-the state, or log.
-
-- `onEnter` — after a state's `onStart`, with the state's name and run.
-- `onExit` — after a state's `onEnd`, with the state's name and run.
-- `onChanged` — once after each move, with copies of the new and the previous path, and the time of the move.
-- `onEvent` — after each event and time-up, with a copy of its [trace entry](#traceentry): which state handled it, if
-  any, and whether the machine moved.
+`S.new` and `S.restore` take [`MachineOptions`](/types/machines#machineoptions): the start time,
+[hooks](/types/machines#hooks), a seeded `Random`, the move limit, a [history](/guide/history), the time scale and the
+[trace](#tracing) length. Their types are on the [Machines types](/types/machines) page.

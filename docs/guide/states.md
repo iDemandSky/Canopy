@@ -7,7 +7,8 @@ outline: [2, 3]
 # States
 
 A state is built with [`S.state`](/guide/setup#state), or with [`S.withMemory`](/guide/setup#withmemory) when it keeps
-data of its own. Every field is optional.
+data of its own. Every field is optional. The fields, with their types and defaults, are listed under
+[`StateDefinition`](/types/states#statedefinition); the sections below explain each one.
 
 The examples on this page use this setup:
 
@@ -25,58 +26,10 @@ const S = Canopy.setup<<Context, Event, Name, Model, nil>>()
 
 :::
 
-## State definition <Badge type="tip" text="Added in 0.1.0" /> <Badge type="warning" text="Changed in 0.2.0" />
-
-`info` was added in 0.2.0, with the `Info` type.
-
-```luau
-type StateDefinition<Context, Event, Name, Data, Memory, Record, Info = nil> = {
-	states: { [Name]: State<Context, Event, Name, Data, Record> }?,
-	initial: Name?,
-	duration: Duration?,
-	on: { [Event]: Handler<Context, Name, Data, Memory> }?,
-	onTimeUp: Handler<Context, Name, Data, Memory>?,
-	onStart: ((context: Context, run: Run<Name, Data, Memory>) -> ())?,
-	onProcess: ((context: Context, run: Run<Name, Data, Memory>, now: number) -> (GoTo<Name, Data> | Stay)?)?,
-	onEnd: ((context: Context, run: Run<Name, Data, Memory>) -> ())?,
-	record: ((context: Context, run: Run<Name, Data, Memory>) -> Record)?,
-	remember: boolean?,
-	cooldown: number?,
-	canEnter: ((context: Context, data: Data?) -> boolean)?,
-	timeline: { [number]: (context: Context, run: Run<Name, Data, Memory>) -> () }?,
-	tags: { string }?,
-	info: Info?,
-}
-```
-
-| Field | Type | Default | Description |
-| --- | --- | --- | --- |
-| `states` | `{ [Name]: State }?` | `nil` | The child states. A state with children is a superstate. |
-| `initial` | `Name?` | `nil` | The child entered with the state. Required when it has `states`. |
-| `duration` | [`Duration`](/guide/typing#duration)`?` | `nil` | How long until `onTimeUp`. See [Timed states](#timed-states). |
-| `on` | `{ [Event]: Handler }?` | `nil` | The [handler](#handlers) for each event this state handles. |
-| `onTimeUp` | [`Handler`](/guide/typing#handler)`?` | `nil` | Handles the end of `duration`, in this state or a child. |
-| `onStart` | `(context, run) -> ()` | `nil` | Runs when the state is entered. |
-| `onProcess` | `(context, run, now) -> (GoTo \| Stay)?` | `nil` | Runs on each [`process`](/guide/machines#process). Return a `goTo` to move. `stay` and `nil` both let the next `onProcess` run. |
-| `onEnd` | `(context, run) -> ()` | `nil` | Runs when the state is left. |
-| `record` | `(context, run) -> Record` | `nil` | Adds each entry to the machine's [history](/guide/history#recording-a-state). |
-| `remember` | `boolean?` | `false` | Enters the child it was last in, rather than `initial`. See [Remembering a child](#remembering-a-child). |
-| `cooldown` | `number?` | `nil` | Seconds after leaving before it can be entered again. See [Cooldowns](#cooldowns). |
-| `canEnter` | `(context, data) -> boolean` | `nil` | Whether the state may be entered. See [Entry conditions](#entry-conditions). |
-| `timeline` | `{ [number]: (context, run) -> () }?` | `nil` | Functions run at set seconds into the state. See [Timelines](#timelines). |
-| `tags` | `{ string }?` | `nil` | Names the state, and every state inside it, has. See [Tags](#tags). |
-| `info` | `Info?` | `nil` | Fixed data about the state, shared by every machine. See [Info](#info). |
-
-The functions get:
-
-- `context: Context` — the machine's context.
-- `run: Run<Name, Data, Memory>` — this stay in the state. See [Run](/guide/typing#run).
-- `now: number` — the time passed to `process`.
-
 ## Nested states
 
 A state with `states` holds other states, and its `initial` names the child entered with it. While a child is active,
-its superstate is active too, so `machine:isIn("fighting")` is true while the machine is in `attacking`.
+its parent state is active too, so `machine:isIn("fighting")` is true while the machine is in `attacking`.
 
 Names are used once in the whole tree, not once per parent, so `machine:goTo("attacking")` always means one state.
 
@@ -109,7 +62,7 @@ A handler decides what an event does. It is one of:
   Return [`S.goTo(name, data)`](/guide/setup#goto) to move, [`S.stay()`](/guide/setup#stay) to take the event without
   moving, or `nil` to pass the event on to the outer states.
 
-An event goes to the innermost active state first, then to each superstate outwards. The first state whose handler
+An event goes to the innermost active state first, then to each parent state outwards. The first state whose handler
 takes it decides, and the states outside it never see the event. An event that no state takes does nothing.
 
 ::: code-group
@@ -139,7 +92,7 @@ A state with a `duration` runs `onTimeUp` once it has lasted that long. `duratio
 again on each entry. The end time is `run.endsAt`, which `onStart` may change.
 
 `onTimeUp` is a [handler](#handlers), and it passes outwards like an event: when a timed child has no `onTimeUp`, its
-superstate's handler takes it. The time-up happens at `run.endsAt`, not at the later time `process` noticed it, so the
+parent state's handler takes it. The time-up happens at `run.endsAt`, not at the later time `process` noticed it, so the
 state entered starts at the exact end.
 
 ::: code-group
@@ -199,9 +152,9 @@ const slash = S.state({
 
 ## Remembering a child
 
-A superstate with `remember = true` enters the child it was last in, rather than its `initial` child. Use it for
+A parent state with `remember = true` enters the child it was last in, rather than its `initial` child. Use it for
 something that an interruption should resume, such as a three-step attack cut off by a stun. The remembered child is
-used whenever the superstate is entered without a deeper target, including when it is entered again while the machine
+used whenever the parent state is entered without a deeper target, including when it is entered again while the machine
 is in it. A move that names a child goes to that child.
 
 Each machine remembers on its own. [`forget`](/guide/machines#forget) clears what a state remembers, so it enters
@@ -395,7 +348,7 @@ A state built with
  [`withMemory`](/guide/setup#withmemory) has `run.memory`, made by its factory on each entry, before
 `onStart`, and dropped when the state is left. Without a factory, `run.memory` is `nil`.
 
-Memory is the state's own. A child cannot read its superstate's memory through its own `run`. Data that several states
+Memory is the state's own. A child cannot read its parent state's memory through its own `run`. Data that several states
 share, or that must outlive a stay, belongs in the context.
 
 ## Order of a move
@@ -403,14 +356,14 @@ share, or that must outlive a stay, belongs in the context.
 When the machine moves, each state it leaves runs, innermost first:
 
 1. its `onEnd`,
-2. the machine's [`onExit`](/guide/machines#hooks) hook.
+2. the machine's [`onExit`](/types/machines#hooks) hook.
 
 Then each state it enters runs, outermost first:
 
 1. its memory factory,
 2. its `record`, when the machine has a [history](/guide/history),
 3. its `onStart`,
-4. the machine's [`onEnter`](/guide/machines#hooks) hook.
+4. the machine's [`onEnter`](/types/machines#hooks) hook.
 
-After the move, the machine's [`onChanged`](/guide/machines#hooks) hook runs once. A `goTo` or `send` called from any of
+After the move, the machine's [`onChanged`](/types/machines#hooks) hook runs once. A `goTo` or `send` called from any of
 these functions waits until the move has finished.

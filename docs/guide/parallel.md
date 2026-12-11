@@ -152,7 +152,32 @@ parallel:stop(): ()
 
 Stops every region.
 
+### onEnter, onExit, onChanged and onEvent <Badge type="tip" text="Added in 0.3.0" />
+
+```luau
+parallel:onEnter(listener: (context: Context, name: Name, run: RunInfo<Name, Data>) -> ()): () -> ()
+parallel:onExit(listener: (context: Context, name: Name, run: RunInfo<Name, Data>) -> ()): () -> ()
+parallel:onChanged(listener: (context: Context, path: { Name }, previousPath: { Name }, at: number) -> ()): () -> ()
+parallel:onEvent(listener: (context: Context, entry: TraceEntry<Event, Name, Data>) -> ()): () -> ()
+```
+
+[Listen](/guide/machines#listening) on every region. `onChanged` is called with the path of the region that moved, not
+of every region, and `onEvent` once per region for each event sent. Each returns one function that disconnects the
+listener from every region. Each raises the same error as the machine's method when `listener` is not a function.
+
 ## Reading the regions
+
+### describe <Badge type="tip" text="Added in 0.3.0" />
+
+```luau
+parallel:describe(
+	now: number? -- The time to measure what is left from; each region's last process time by default
+): string -- Each region as text, under its name
+```
+
+Returns each region under `[name]`, in the order of [`getRegionNames`](#getregionnames), described as
+[`machine:describe`](/guide/machines#describe) describes a machine, indented by two spaces. It raises the same error as
+the machine's method when `now` is not a number.
 
 ### isIn <Badge type="tip" text="Added in 0.1.0" />
 

@@ -1,3 +1,4 @@
+const Encoding = require("./Encoding")
 const Identifier = require("./Identifier")
 const Types = require("./Types")
 
@@ -335,6 +336,14 @@ function TreeMethods.isWithin(self: BuiltTree, name: string, withinName: string)
 	end
 
 	return table.find(path, withinName) ~= nil
+end
+
+function TreeMethods.encodeSnapshot(self: BuiltTree, snapshot: Types.Snapshot<any, any>): buffer
+	return Encoding.encode(self, snapshot)
+end
+
+function TreeMethods.decodeSnapshot(self: BuiltTree, data: buffer): Types.Snapshot<any, any>
+	return Encoding.decode(self, data)
 end
 
 table.freeze(TreeMethods)

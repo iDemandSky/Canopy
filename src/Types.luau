@@ -96,6 +96,10 @@ export type Tree<Context, Event, Name, Data, Record = nil, Info = nil> = {
 	isWithin: (self: Tree<Context, Event, Name, Data, Record, Info>, name: Name, withinName: Name) -> boolean,
 	--- The `info` of `name`, or of the nearest state holding it that has one.
 	getInfo: (self: Tree<Context, Event, Name, Data, Record, Info>, name: Name) -> Info?,
+	--- `snapshot` packed into a buffer, for sending over the network. Read it back with `decodeSnapshot` on the same tree. Each run's data must be nil, a boolean, a number or a string.
+	encodeSnapshot: (self: Tree<Context, Event, Name, Data, Record, Info>, snapshot: Snapshot<Name, Data>) -> buffer,
+	--- The snapshot packed in `data` by `encodeSnapshot` on the same tree, to give to `restore`.
+	decodeSnapshot: (self: Tree<Context, Event, Name, Data, Record, Info>, data: buffer) -> Snapshot<Name, Data>,
 }
 
 --- One stay in a recorded state.
@@ -272,6 +276,28 @@ export type Machine<Context, Event, Name, Data, Record = nil, Info = nil> = {
 	--- Where the machine stands, as plain data for `restore`.
 
 	getSnapshot: (self: Machine<Context, Event, Name, Data, Record, Info>) -> Snapshot<Name, Data>,
+	--- The machine as readable text, for `print` or a `TextLabel`: where it is, how long each timed state has left at `now` (its last process time by default), and its tags, pause, time scale, cooldowns, buffered events and latest trace.
+	describe: (self: Machine<Context, Event, Name, Data, Record, Info>, now: number?) -> string,
+	--- Calls `listener` as each state is entered, after the `onEnter` hook. Returns a function that disconnects it.
+	onEnter: (
+		self: Machine<Context, Event, Name, Data, Record, Info>,
+		listener: (context: Context, name: Name, run: RunInfo<Name, Data>) -> ()
+	) -> () -> (),
+	--- Calls `listener` as each state is left, after the `onExit` hook. Returns a function that disconnects it.
+	onExit: (
+		self: Machine<Context, Event, Name, Data, Record, Info>,
+		listener: (context: Context, name: Name, run: RunInfo<Name, Data>) -> ()
+	) -> () -> (),
+	--- Calls `listener` after each move, after the `onChanged` hook. Returns a function that disconnects it.
+	onChanged: (
+		self: Machine<Context, Event, Name, Data, Record, Info>,
+		listener: (context: Context, path: { Name }, previousPath: { Name }, at: number) -> ()
+	) -> () -> (),
+	--- Calls `listener` after each event and time-up, after the `onEvent` hook. Returns a function that disconnects it.
+	onEvent: (
+		self: Machine<Context, Event, Name, Data, Record, Info>,
+		listener: (context: Context, entry: TraceEntry<Event, Name, Data>) -> ()
+	) -> () -> (),
 }
 
 --- Machines processed together, made with `group`. A machine that only waits on a duration costs nothing until it ends.
@@ -286,6 +312,22 @@ export type Group<Context, Event, Name, Data, Record = nil, Info = nil> = {
 	getSize: (self: Group<Context, Event, Name, Data, Record, Info>) -> number,
 	--- The machines in the group, in no order.
 	getMachines: (self: Group<Context, Event, Name, Data, Record, Info>) -> { Machine<Context, Event, Name, Data, Record, Info> },
+	--- The machines in the state `name`, or in a state inside it, in no order, in a new list. Indexed from the first call for `name`, so asking again costs only the machines found.
+	getMachinesIn: (self: Group<Context, Event, Name, Data, Record, Info>, name: Name) -> { Machine<Context, Event, Name, Data, Record, Info> },
+	--- How many machines are in the state `name`, or in a state inside it.
+	countIn: (self: Group<Context, Event, Name, Data, Record, Info>, name: Name) -> number,
+	--- The machines with a state on the active path that has `tag`, in no order, in a new list. Checks every machine.
+	getMachinesWithTag: (self: Group<Context, Event, Name, Data, Record, Info>, tag: string) -> { Machine<Context, Event, Name, Data, Record, Info> },
+	--- How many machines have a state on the active path with `tag`. Checks every machine.
+	countWithTag: (self: Group<Context, Event, Name, Data, Record, Info>, tag: string) -> number,
+	--- Pauses every machine in the group, and each one added while paused, at `at` (each machine's last process time by default). A machine its owner paused stays paused when the group resumes.
+	pause: (self: Group<Context, Event, Name, Data, Record, Info>, at: number?) -> (),
+	--- Resumes the machines the group paused, unless their owner paused them too.
+	resume: (self: Group<Context, Event, Name, Data, Record, Info>, at: number?) -> (),
+	isPaused: (self: Group<Context, Event, Name, Data, Record, Info>) -> boolean,
+	--- Multiplies the time scale of every machine in the group, and of each one added later, by `scale` from `at` on. More than 0.
+	setTimeScale: (self: Group<Context, Event, Name, Data, Record, Info>, scale: number, at: number?) -> (),
+	getTimeScale: (self: Group<Context, Event, Name, Data, Record, Info>) -> number,
 }
 
 --- Machines that run side by side on one context, one per region, made by `parallel`.
@@ -322,6 +364,28 @@ export type Parallel<Context, Event, Name, Data, Record = nil, Info = nil> = {
 	--- A snapshot of each region, by its name.
 	getSnapshot: (self: Parallel<Context, Event, Name, Data, Record, Info>) -> { [string]: Snapshot<Name, Data> },
 	getContext: (self: Parallel<Context, Event, Name, Data, Record, Info>) -> Context,
+	--- Each region under its name, described as `Machine.describe` describes a machine.
+	describe: (self: Parallel<Context, Event, Name, Data, Record, Info>, now: number?) -> string,
+	--- Listens to `onEnter` on every region. Returns a function that disconnects it from all of them.
+	onEnter: (
+		self: Parallel<Context, Event, Name, Data, Record, Info>,
+		listener: (context: Context, name: Name, run: RunInfo<Name, Data>) -> ()
+	) -> () -> (),
+	--- Listens to `onExit` on every region. Returns a function that disconnects it from all of them.
+	onExit: (
+		self: Parallel<Context, Event, Name, Data, Record, Info>,
+		listener: (context: Context, name: Name, run: RunInfo<Name, Data>) -> ()
+	) -> () -> (),
+	--- Listens to `onChanged` on every region, each with that region's path. Returns a function that disconnects it from all of them.
+	onChanged: (
+		self: Parallel<Context, Event, Name, Data, Record, Info>,
+		listener: (context: Context, path: { Name }, previousPath: { Name }, at: number) -> ()
+	) -> () -> (),
+	--- Listens to `onEvent` on every region. Returns a function that disconnects it from all of them.
+	onEvent: (
+		self: Parallel<Context, Event, Name, Data, Record, Info>,
+		listener: (context: Context, entry: TraceEntry<Event, Name, Data>) -> ()
+	) -> () -> (),
 }
 
 --- A state builder whose memory type is set, made by `withMemory`.

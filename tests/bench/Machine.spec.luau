@@ -329,6 +329,104 @@ describe(
 				)
 			end
 		)
+
+		it(
+			"measures asking a group, per machine in it",
+			function()
+				const flat = Bench.S.group()
+				const tagged = Bench.S.group()
+				const machines = Bench.machines(Bench.trees.flat)
+
+				for _, machine in machines do
+					flat:add(machine)
+				end
+
+				for _, machine in Bench.machines(Bench.trees.tagged) do
+					tagged:add(machine)
+				end
+
+				-- Asked once first, so the index is built before the timing starts.
+				flat:countIn("a")
+				flat:countIn("b")
+
+				Bench.measure(
+					"group query",
+					"countIn",
+					function(index)
+						if index == 1 then
+							flat:countIn("a")
+						end
+					end
+				)
+
+				Bench.measure(
+					"group query",
+					"getMachinesIn",
+					function(index)
+						if index == 1 then
+							flat:getMachinesIn("a")
+						end
+					end
+				)
+
+				Bench.measure(
+					"group query",
+					"countWithTag",
+					function(index)
+						if index == 1 then
+							tagged:countWithTag("canMove")
+						end
+					end
+				)
+
+				Bench.measure(
+					"send",
+					"move between indexed states, in a group",
+					function(index, round)
+						machines[index]:send("toggle", nil, round)
+					end
+				)
+			end
+		)
+	end
+)
+
+describe(
+	"snapshot encoding benchmark",
+	function()
+		it(
+			"measures packing and reading a snapshot",
+			function()
+				const nested = Bench.machines(Bench.trees.nested)
+				const tree = Bench.trees.nested
+				const snapshot = nested[1]:getSnapshot()
+				const packed = tree:encodeSnapshot(snapshot)
+
+				Bench.measure(
+					"snapshot",
+					"getSnapshot, three deep",
+					function(index)
+						nested[index]:getSnapshot()
+					end
+				)
+
+				Bench.measure(
+					"snapshot",
+					"encodeSnapshot, three deep",
+					function()
+						tree:encodeSnapshot(snapshot)
+					end
+				)
+
+				Bench.measure(
+					"snapshot",
+					"decodeSnapshot, three deep",
+					function()
+						tree:decodeSnapshot(packed)
+					end
+				)
+			end
+		)
 	end
 )
 

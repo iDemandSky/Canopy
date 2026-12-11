@@ -27,7 +27,7 @@ pesde add idemandsky/canopy
 
 ```toml [wally.toml]
 [dependencies]
-Canopy = "idemandsky/canopy@0.2.1"
+Canopy = "idemandsky/canopy@0.3.0"
 ```
 
 :::
@@ -146,4 +146,4 @@ end)
 - [States](/guide/states) covers handlers, timed states, memory, and the order functions run in.
 - [Machines](/guide/machines) covers sending events, processing, and hooks.
 - [Trees](/guide/trees) covers questions about a tree and checking objects.
-- [Typing](/guide/typing) covers what the analyzer checks.
+- [Typing](/types/typing) covers what the analyzer checks.

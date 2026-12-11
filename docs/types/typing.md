@@ -30,8 +30,10 @@ const S = Canopy.setup<<Context, Event, Name, nil, nil>>()
 | `Name` | The names of the states | `initial`, handlers, `S.goTo`, `machine:goTo`, `machine:isIn`, tree methods |
 | `Data` | What events and goTos carry, `nil` when they carry nothing | `machine:send`, `machine:goTo`, `S.goTo`, `run.data`, handler and memory factory arguments |
 | `Record` | What a recorded state adds to the [history](/guide/history), `nil` when nothing is recorded | What `record` returns, `getRecords`, `endsWith` |
+| `Info` | The fixed data each state may hold in [`info`](/guide/states#info). Left out or `nil` when no state has it | Each state's `info`, `machine:getInfo`, `tree:getInfo` |
 
-Give all five types. A type left out of `<< >>` is not checked.
+Give the first five types, with `nil` for `Data` or `Record` when you don't use them. A type left out of `<< >>` is
+not checked. `Info` may be left out when no state has `info`.
 
 A state's memory takes its type from its [`withMemory`](/guide/setup#withmemory) factory, so `run.memory` is typed
 inside that state's own functions.
@@ -100,7 +102,7 @@ type RunInfo<Name, Data> = {
 ```
 
 The same stay as code outside the state sees it, from [`getRun`](/guide/machines#getrun) and the
-[hooks](/guide/machines#hooks). A state's memory is its own, so it is left out.
+[hooks](/types/machines#hooks). A state's memory is its own, so it is left out.
 
 ### GoTo <Badge type="tip" text="Added in 0.1.0" />
 
@@ -157,13 +159,27 @@ identifier, so it does not type-check as a state.
 
 These are listed on the page of the API that uses them:
 
-- [`Setup`](/guide/setup#setup-type) and [`MemoryBuilder`](/guide/setup#memorybuilder)
-- [`StateDefinition`](/guide/states#state-definition)
+- [`Setup`](/types/states#setup) and [`MemoryBuilder`](/guide/setup#memorybuilder)
+- [`StateDefinition`](/types/states#statedefinition)
 - [`TreeDefinition`](/guide/setup#tree) and [`Tree`](/guide/trees)
-- [`Machine`](/guide/machines), [`MachineOptions`](/guide/machines#machineoptions) and [`Hooks`](/guide/machines#hooks)
-- [`Snapshot` and `SnapshotRun`](/guide/machines#snapshot)
-- [`TraceEntry`](/guide/machines#traceentry)
+- [`Machine`](/guide/machines), [`MachineOptions`](/types/machines#machineoptions) and [`Hooks`](/types/machines#hooks)
+- [`Snapshot` and `SnapshotRun`](/types/machines#snapshot)
+- [`TraceEntry`](/types/machines#traceentry)
 - [`Group`](/guide/groups)
 
 
-- [`History`](/guide/history), [`HistoryEntry`](/guide/history#historyentry) and [`HistoryOptions`](/guide/history#history)
+- [`History`](/guide/history), [`HistoryEntry`](/types/history#historyentry) and [`HistoryOptions`](/guide/history#history)
+
+## All types
+
+Every type Canopy exports, by the page that lists it. Write `Canopy.<Type>` to name one in your own code.
+
+| Page | Types |
+| --- | --- |
+| [State types](/types/states) | [`Setup`](/types/states#setup), [`SetupOptions`](/types/states#setupoptions), [`MemoryBuilder`](/types/states#memorybuilder), [`StateDefinition`](/types/states#statedefinition), [`State`](/types/states#state), [`TreeDefinition`](/types/states#treedefinition), [`Handler`](/types/states#handler), [`Run`](/types/states#run), [`RunInfo`](/types/states#runinfo), [`GoTo`](/types/states#goto), [`Stay`](/types/states#stay), [`Duration`](/types/states#duration) |
+| [Machine types](/types/machines) | [`MachineOptions`](/types/machines#machineoptions), [`Hooks`](/types/machines#hooks), [`SendOptions`](/types/machines#sendoptions), [`Snapshot` and `SnapshotRun`](/types/machines#snapshot), [`TraceEntry`](/types/machines#traceentry) |
+| [History types](/types/history) | [`HistoryOptions`](/types/history#historyoptions), [`HistoryEntry`](/types/history#historyentry) |
+
+The objects Canopy builds are typed too. Their methods are listed in the guide: [`Tree`](/guide/trees),
+[`Machine`](/guide/machines), [`Group`](/guide/groups), [`Parallel`](/guide/parallel)
+and [`History`](/guide/history).

@@ -118,6 +118,25 @@ const _isFree: boolean = both:isIn("free")
 const _region: Canopy.Machine<Context, Event, Name, Model, nil>? = both:getRegion("body")
 machine:goTo("free")
 
+const disconnect: () -> () = machine:onChanged(function(context, path, previousPath, at)
+	const _health: number = context.health
+	const _path: { Name } = path
+	const _previous: { Name } = previousPath
+	const _at: number = at
+end)
+
+disconnect()
+machine:onEnter(function(_, name, run)
+	const _name: Name = name
+	const _target: Model? = run.data
+end)
+const _text: string = machine:describe()
+const _regions: string = both:describe(1)
+
+both:onEvent(function(_, entry)
+	const _event: Event? = entry.event
+end)
+
 const leaf: Name? = machine:getLeaf()
 const context: Context = machine:getContext()
 const path: { Name }? = tree:getPath("flying")

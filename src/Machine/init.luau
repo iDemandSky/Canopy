@@ -70,11 +70,14 @@ function methods.stop(self: Self)
 	end
 end
 
+methods.describe = require("./Describe").describeMachine
+
 --- A machine put back where `snapshot` was taken, without running `onStart`, `record` or hooks. Each state's memory is made again.
 Machine.restore = Snapshot.restore
 
 for _, part in {
 	Buffer.methods,
+	require("@self/Listeners").methods,
 	Queries.methods,
 	Snapshot.methods,
 	Time.methods,

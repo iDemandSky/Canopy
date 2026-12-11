@@ -1,3 +1,4 @@
+const Describe = require("./Describe")
 const Identifier = require("./Identifier")
 const Machine = require("./Machine")
 const Tree = require("./Tree")
@@ -231,8 +232,51 @@ function Parallel.getSnapshot(self: Self): { [string]: Types.Snapshot<any, any> 
 	return snapshots
 end
 
+function Parallel.describe(self: Self, now: number?): string
+	return Describe.describeRegions(self.machineOf, self.names, now)
+end
+
 function Parallel.getContext(self: Self): any
 	return self.context
+end
+
+-- Listens to the hook `name` on every region, and returns one function that disconnects them all.
+const function listenAll(self: Self, name: string, listener: any): () -> ()
+	if type(listener) ~= "function" then
+		error(`Canopy: {name} takes a function.`, 3)
+	end
+
+	const disconnects: { () -> () } = {}
+
+	for _, regionName in self.names do
+		const machine: any = self.machineOf[regionName]
+
+		const disconnect: () -> () = machine[name](machine, listener)
+
+		table.insert(disconnects, disconnect)
+	end
+
+	return function()
+		for _, disconnect in disconnects do
+			disconnect()
+		end
+	end
+end
+
+function Parallel.onEnter(self: Self, listener: any): () -> ()
+	return listenAll(self, "onEnter", listener)
+end
+
+function Parallel.onExit(self: Self, listener: any): () -> ()
+	return listenAll(self, "onExit", listener)
+end
+
+function Parallel.onChanged(self: Self, listener: any): () -> ()
+	return listenAll(self, "onChanged", listener)
+end
+
+function Parallel.onEvent(self: Self, listener: any): () -> ()
+	return listenAll(self, "onEvent", listener)
 end
 
 return table.freeze(Parallel)

@@ -40,7 +40,7 @@ assert(machine:isIn("free"), "up again at 1.8")
 
 ## React to a group of states
 
-Ask about the superstate instead of listing its children. `isIn` is true for a state and every state inside it.
+Ask about the parent state instead of listing its children. `isIn` is true for a state and every state inside it.
 
 ::: code-group
 
@@ -165,6 +165,19 @@ const machine = S.new(tree, context, {
 for _, entry in machine:getTrace() do
 	print(entry.event, entry.handledBy, entry.hasMoved)
 end
+```
+
+:::
+
+To see everything at once, the path, the time left, the tags, the pause and the last events, show
+[`describe`](/guide/machines#describe) above the NPC while you test:
+
+::: code-group
+
+```luau [ServerScriptService/Debug.server.luau]
+RunService.Heartbeat:Connect(function()
+	label.Text = machine:describe(os.clock())
+end)
 ```
 
 :::

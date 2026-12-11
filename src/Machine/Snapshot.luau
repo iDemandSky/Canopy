@@ -1,6 +1,7 @@
 -- Taking a machine's state as plain data, and making a machine again from it.
 const Core = require("./Core")
 const Fields = require("./Fields")
+const Time = require("./Time")
 const Tree = require("../Tree")
 const Types = require("../Types")
 
@@ -25,26 +26,47 @@ end
 
 function methods.getSnapshot(self: Self): Types.Snapshot<any, any>
 	const runs: { Types.SnapshotRun<any, any> } = table.create(#self.runs) :: any
+	const time = self.time
+	-- Only the owner's pause is kept. A machine only its group pauses is taken as if resumed at its last process time, so a restored machine is not paused and each state keeps the time it had left, as the group's time scale is left out too.
+	const frozenAt = if self.isOwnerPaused then nil else self.pausedAt
 
 	for index, run in self.runs do
 		const nextCue = self.cueOf and self.cueOf[run]
+		local endsAt = if run.endsAt < math.huge then run.endsAt else nil
+		local cueAt = if nextCue then nextCue.at else nil
+
+		if frozenAt then
+			const point = math.max(frozenAt, run.startedAt)
+			const isWaiting = endsAt ~= nil and not run.isTimeUp and endsAt > point
+
+			if isWaiting then
+				endsAt = (endsAt :: number) + time - point
+			end
+
+			if cueAt and cueAt > point then
+				cueAt += time - point
+			end
+		end
 
 		runs[index] = {
 			name = run.name,
 			data = run.data,
 			startedAt = run.startedAt,
-			endsAt = if run.endsAt < math.huge then run.endsAt else nil,
+			endsAt = endsAt,
 			isTimeUp = run.isTimeUp,
 			cue = if nextCue then nextCue.index else nil,
-			cueAt = if nextCue then nextCue.at else nil,
+			cueAt = cueAt,
 		}
 	end
 
+	-- The machine's own scale, so a group's slow-down does not stay with a restored machine.
+	const ownScale = Time.ownScaleOf(self)
+
 	return {
 		runs = runs,
-		time = self.time,
-		pausedAt = self.pausedAt,
-		timeScale = self.timeScale,
+		time = time,
+		pausedAt = if frozenAt then nil else self.pausedAt,
+		timeScale = if ownScale == 1 then nil else ownScale,
 		cooldownEnds = copyOrNil(self.cooldownEndOf),
 		remembered = copyOrNil(self.rememberedOf),
 	}
@@ -142,6 +164,8 @@ const function restore(
 
 	self.time = given.time
 	self.pausedAt = given.pausedAt
+	-- A machine restored paused was paused by its owner, as far as it knows, so its own `resume` runs it again.
+	self.isOwnerPaused = if given.pausedAt ~= nil then true else nil
 	self.timeScale = if given.timeScale == 1 then nil else given.timeScale
 	self.cooldownEndOf = if given.cooldownEnds then table.clone(given.cooldownEnds) else nil
 	self.rememberedOf = if given.remembered then table.clone(given.remembered) else nil

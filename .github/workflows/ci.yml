@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Formatting, lint, require resolution and the processed build, all from Larvae.
+  larvae:
+    name: Larvae
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Installs embr and the tools ember.lock pins. Fails when ember.lock does not match ember.toml.
+      - uses: ember-luau/ember/setup@v1.1.0
+        with:
+          version: 1.1.0
+      - name: Format
+        run: larvae fmt --check
+      - name: Lint
+        run: larvae lint src tests
+      - name: Check
+        run: larvae check
+      - name: Process
+        run: larvae process
+
+  test:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ember-luau/ember/setup@v1.1.0
+        with:
+          version: 1.1.0
+      # The native unit suite. The bench and memory suites need Roblox Studio, so they stay local.
+      - name: Lest
+        run: lest
+
+  typecheck:
+    name: Type check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ember-luau/ember/setup@v1.1.0
+        with:
+          version: 1.1.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # luau-lsp with the new solver over src and tests/types. See tests/types/typecheck.mjs.
+      - name: luau-lsp
+        run: node tests/types/typecheck.mjs

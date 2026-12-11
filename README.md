@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/iDemandSky/Canopy/v0.2.1/docs/public/logo-dark.svg">
-    <img src="https://raw.githubusercontent.com/iDemandSky/Canopy/v0.2.1/docs/public/logo-light.svg" alt="Canopy" width="128">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/iDemandSky/Canopy/v0.3.0/docs/public/logo-dark.svg">
+    <img src="https://raw.githubusercontent.com/iDemandSky/Canopy/v0.3.0/docs/public/logo-light.svg" alt="Canopy" width="128">
   </picture>
 </p>
 
@@ -17,7 +17,7 @@ state.
 
 ## Features
 
-- **Nested states.** A state can hold child states. Its parent, the superstate, handles what its children leave to it,
+- **Nested states.** A state can hold child states. Its parent state handles what its children leave to it,
   so shared behaviour is written once.
 - **Events from the inside out.** An event goes to the innermost active state first. A state that does not handle it
   passes it to its parent.
@@ -34,8 +34,20 @@ state.
 - **History.** Record the states you choose with the data they were given, and check the sequence, such as the skills
   of a combo before an ultimate.
 - **Parallel regions.** Run several trees side by side on one context, such as movement and combat.
+- **Listeners.** Listen to a machine after it is made, such as from a UI, and disconnect when done.
+- **Groups.** Process many machines in one call, pause or slow them all at once, and find the ones in a state or with
+  a tag, such as every enemy that is attacking.
+- **Snapshots.** Save or replicate where a machine stands as plain data, or packed into a `buffer` for the network.
+- **Readable state.** `machine:describe()` shows the path, the time left, the tags and the latest events as text, to
+  print or show above an NPC while debugging.
 - **One tree, many machines.** Build a tree once and share it. Each owner gets its own machine, which reads no clock
   and is driven by the time you pass it. A machine that is waiting costs about 0.05 µs per `process`.
+
+> [!WARNING]
+> A snapshot packed with `tree:encodeSnapshot` can only carry run data that is `nil`, a boolean, a number or a string,
+> and must be decoded with the same tree, because states are packed by their place in it. The tag queries of a group,
+> `getMachinesWithTag` and `countWithTag`, check every machine on each call. The text of `describe` is for people and
+> may change between versions, so do not parse it.
 
 ## Install
 
@@ -52,7 +64,7 @@ pesde add idemandsky/canopy
 ```toml
 # wally.toml
 [dependencies]
-Canopy = "idemandsky/canopy@0.2.1"
+Canopy = "idemandsky/canopy@0.3.0"
 ```
 
 ## Example
@@ -119,7 +131,7 @@ end)
 > [!NOTE]
 > The new type solver does not report a misspelt event key inside `on = { ... }`. Pass the list of events to `setup`,
 > as above, and `S.state` errors on any `on` key that is not in it. See
-> [Typing](https://idemandsky.github.io/Canopy/guide/typing).
+> [Typing](https://idemandsky.github.io/Canopy/types/typing).
 
 ## Credits
 
