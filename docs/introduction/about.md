@@ -29,7 +29,7 @@ Canopy is in early development. Its API may still change.
 - **Nested states.** A state's children inherit its event handlers, so behaviour shared by a group of states is written
   once, on their parent state.
 - **Types in your editor.** The analyzer reports a misspelt state, an unknown event, and a wrong field in the context
-  or in a state's memory. See [Typing](/guide/typing).
+  or in a state's memory. See [Typing](/types/typing).
 - **Memory for each state.** [`withMemory`](/guide/setup#withmemory) gives a state data of its own, made on each entry
   and dropped when it leaves, typed from the function that makes it.
 - **Timed states.** A state with a [`duration`](/guide/states#timed-states) runs `onTimeUp` once it has lasted that

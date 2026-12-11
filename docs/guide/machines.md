@@ -7,7 +7,7 @@ outline: [2, 3]
 # Machines
 
 A machine is made from a tree with [`S.new`](/guide/setup#new). It keeps the states it is in and one
-[run](/guide/typing#run) for each, and it reads no clock: every call that moves it uses the time you pass, or the time
+[run](/types/states#run) for each, and it reads no clock: every call that moves it uses the time you pass, or the time
 of the last `process`.
 
 The examples on this page use a machine like this:
@@ -322,7 +322,7 @@ Returns the innermost state the machine is in, or `nil` once it has stopped.
 machine:getRun(name: Name): RunInfo<Name, Data>?
 ```
 
-Returns the [run](/guide/typing#runinfo) of `name` while the machine is in it, or `nil`. A state's memory is its own,
+Returns the [run](/types/states#runinfo) of `name` while the machine is in it, or `nil`. A state's memory is its own,
 so it is not included.
 
 ### isCoolingDown <Badge type="tip" text="Added in 0.1.0" />
@@ -379,7 +379,7 @@ Returns the [history](/guide/history) given in its options, or `nil`.
 
 When a machine does not do what you expect, the trace says why: each event and time-up, the state whose handler took it,
 and whether the machine moved. An event no state handles shows up with `handledBy = nil`. Keep the last entries with
-`options.trace`, or get each one as it happens with the [`onEvent`](#hooks) hook. A machine with neither does no work
+`options.trace`, or get each one as it happens with the [`onEvent`](/types/machines#hooks) hook. A machine with neither does no work
 for it.
 
 ::: code-group
@@ -403,29 +403,8 @@ end
 machine:getTrace(count: number?): { TraceEntry<Event, Name, Data> }
 ```
 
-Returns copies of the last `count` entries, or all of those kept, oldest first. Empty unless `options.trace` was given.
-
-### TraceEntry <Badge type="tip" text="Added in 0.1.0" />
-
-```luau
-type TraceEntry<Event, Name, Data> = {
-	event: Event?,
-	isTimeUp: boolean,
-	data: Data?,
-	at: number,
-	handledBy: Name?,
-	hasMoved: boolean,
-}
-```
-
-| Field | Description |
-| --- | --- |
-| `event` | The event sent, `nil` for a time-up. |
-| `isTimeUp` | Whether this was the end of a duration rather than an event. |
-| `data` | The event's data. |
-| `at` | The time of the event, or the end of the duration for a time-up. |
-| `handledBy` | The state whose handler took it, `nil` when no state did. |
-| `hasMoved` | Whether the machine moved. |
+Returns copies of the last `count` entries, or all of those kept, oldest first. Empty unless `options.trace` was given. Each entry is a
+[`TraceEntry`](/types/machines#traceentry).
 
 ## Snapshots
 
@@ -459,84 +438,11 @@ end)
 machine:getSnapshot(): Snapshot<Name, Data>
 ```
 
-Returns where the machine stands. Each call makes new tables, so changing a snapshot does not change the machine.
-
-### Snapshot <Badge type="tip" text="Added in 0.1.0" />
-
-```luau
-type Snapshot<Name, Data> = {
-	runs: { SnapshotRun<Name, Data> },
-	time: number,
-	pausedAt: number?,
-	timeScale: number?,
-	cooldownEnds: { [Name]: number }?,
-	remembered: { [Name]: Name }?,
-}
-
-type SnapshotRun<Name, Data> = {
-	name: Name,
-	data: Data?,
-	startedAt: number,
-	endsAt: number?,
-	isTimeUp: boolean,
-	cue: number?,
-	cueAt: number?,
-}
-```
-
-| Field | Description |
-| --- | --- |
-| `runs` | The runs of the states the machine is in, outermost first. A run's `endsAt` is `nil` for a state with no duration, because `math.huge` cannot be saved as JSON. A run's `cue` and `cueAt` are the next cue of its [timeline](/guide/states#timelines) and when it runs, `nil` once every cue has run. |
-| `time` | The last process time. |
-| `pausedAt` | When the machine was [paused](#pause), `nil` while running. |
-| `timeScale` | The [time scale](#settimescale), `nil` for 1. |
-| `cooldownEnds` | When each state left with a [cooldown](/guide/states#cooldowns) can be entered again. |
-| `remembered` | The child each [`remember`](/guide/states#remembering-a-child) state was last in. |
+Returns where the machine stands. Each call makes new tables, so changing a snapshot does not change the machine. Its
+fields are listed under [`Snapshot`](/types/machines#snapshot).
 
 ## Options
 
-
-### MachineOptions <Badge type="tip" text="Added in 0.1.0" />
-
-```luau
-type MachineOptions<Context, Event, Name, Data, Record = nil> = {
-	at: number?,
-	hooks: Hooks<Context, Event, Name, Data>?,
-	random: Random?,
-	maxMoves: number?,
-	history: History<Name, Record>?,
-	timeScale: number?,
-	trace: number?,
-}
-```
-
-| Field | Type | Default | Description |
-| --- | --- | --- | --- |
-| `at` | `number?` | `0` | The start time. Pass the clock you will pass to `process`. |
-| `hooks` | [`Hooks`](#hooks)`?` | `{}` | Functions told about each move. |
-| `random` | `Random?` | `math.random` | Rolls `{ min, max }` durations. Pass a seeded `Random` for repeatable runs. |
-| `maxMoves` | `number?` | `16` | How many moves one `process` may make, so states that send each other back and forth cannot hang. |
-| `history` | [`History`](/guide/history)`?` | `nil` | Where the entries of recorded states go. Without one, nothing is recorded. |
-| `timeScale` | `number?` | `1` | How fast durations run. See [Pausing and slowing](#pausing-and-slowing). |
-| `trace` | `number?` | `nil` | How many events and time-ups to keep for [`getTrace`](#gettrace). None by default. |
-
-
-### Hooks <Badge type="tip" text="Added in 0.1.0" />
-
-```luau
-type Hooks<Context, Event, Name, Data> = {
-	onEnter: ((context: Context, name: Name, run: RunInfo<Name, Data>) -> ())?,
-	onExit: ((context: Context, name: Name, run: RunInfo<Name, Data>) -> ())?,
-	onChanged: ((context: Context, path: { Name }, previousPath: { Name }, at: number) -> ())?,
-	onEvent: ((context: Context, entry: TraceEntry<Event, Name, Data>) -> ())?,
-}
-```
-
-Hooks tell the owner what the machine does, without adding code to every state. Use them to play animations, replicate
-the state, or log.
-
-- `onEnter` — after a state's `onStart`, with the state's name and run.
-- `onExit` — after a state's `onEnd`, with the state's name and run.
-- `onChanged` — once after each move, with copies of the new and the previous path, and the time of the move.
-- `onEvent` — after each event and time-up, with a copy of its [trace entry](#traceentry): which state handled it, if
-  any, and whether the machine moved.
+`S.new`, `S.restore` and `S.actor` take [`MachineOptions`](/types/machines#machineoptions): the start time,
+[hooks](/types/machines#hooks), a seeded `Random`, the move limit, a [history](/guide/history), the time scale and the
+[trace](#tracing) length. Their types are on the [Machines types](/types/machines) page.
