@@ -1,3 +1,4 @@
+const Actor = require("@self/Actor")
 const Group = require("@self/Group")
 const History = require("@self/History")
 const Machine = require("@self/Machine")
@@ -31,6 +32,8 @@ export type Group<Context, Event, Name, Data, Record = nil, Info = nil> = Types.
 export type Parallel<Context, Event, Name, Data, Record = nil, Info = nil> = Types.Parallel<Context, Event, Name, Data, Record, Info>
 export type SetupOptions<Event> = Types.SetupOptions<Event>
 export type SendOptions = Types.SendOptions
+export type Actor<Context, Event, Name, Data, Record = nil, Info = nil> = Types.Actor<Context, Event, Name, Data, Record, Info>
+export type ActorQuery = Types.ActorQuery
 
 -- The builders behind every `setup`, checking `on` keys against its `events` and `tags` against its tags when it was given them. Their types come from `Setup`, filled in by the caller's type arguments.
 const function makeBuilders(checks: Tree.Checks?)
@@ -74,6 +77,16 @@ const function makeBuilders(checks: Tree.Checks?)
 			options: Types.MachineOptions<any, any, any, any, any>?
 		)
 			return Machine.restore(tree, context, snapshot, options)
+		end,
+		actor = function(
+			tree: Types.Tree<any, any, any, any, any>,
+			context: any,
+			options: Types.MachineOptions<any, any, any, any, any>?
+		)
+			return Actor.new(tree, context, options)
+		end,
+		send = function(id: number, event: any, data: any?, options: Types.SendOptions?)
+			return Actor.send(id, event, data, options)
 		end,
 		group = function()
 			return Group.new()
@@ -151,6 +164,19 @@ return table.freeze({
 	isHistory = History.isHistory,
 	isGroup = Group.isGroup,
 	isParallel = Parallel.isParallel,
+	isActor = Actor.isActor,
+	isQuery = Actor.isQuery,
+
+	--- Steps every actor that is due: those that poll with `onProcess`, have messages waiting, or whose next duration has ended. Returns how many moved.
+	step = Actor.step :: (now: number) -> number,
+	--- Puts a message in the mailbox of the actor with `id`. Returns whether there was one.
+	send = Actor.send :: (id: number, event: any, data: any?, options: SendOptions?) -> boolean,
+	--- The running actor with `id`.
+	getActor = Actor.get :: (id: number) -> Actor<any, any, any, any, any, any>?,
+	--- How many actors are running.
+	getActorCount = Actor.getCount,
+	--- A query over every running actor, narrowed with `inState`, `hasTag`, `ofTree` and `where`.
+	query = Actor.query,
 
 	isValidDuration = Tree.isValidDuration,
 })

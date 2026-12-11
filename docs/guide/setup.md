@@ -84,6 +84,8 @@ type Setup<Context, Event, Name, Data, Record = nil, Info = nil> = {
 	stay: () -> Stay,
 	new: (tree: Tree<Context, Event, Name, Data, Record, Info>, context: Context, options: MachineOptions<Context, Event, Name, Data, Record>?) -> Machine<Context, Event, Name, Data, Record, Info>,
 	restore: (tree: Tree<Context, Event, Name, Data, Record, Info>, context: Context, snapshot: Snapshot<Name, Data>, options: MachineOptions<Context, Event, Name, Data, Record>?) -> Machine<Context, Event, Name, Data, Record, Info>,
+	actor: (tree: Tree<Context, Event, Name, Data, Record, Info>, context: Context, options: MachineOptions<Context, Event, Name, Data, Record>?) -> Actor<Context, Event, Name, Data, Record, Info>,
+	send: (id: number, event: Event, data: Data?, options: SendOptions?) -> boolean,
 	group: () -> Group<Context, Event, Name, Data, Record, Info>,
 	parallel: (regions: { [string]: Tree<Context, Event, Name, Data, Record, Info> }, context: Context, options: MachineOptions<Context, Event, Name, Data, Record>?) -> Parallel<Context, Event, Name, Data, Record, Info>,
 	history: (options: HistoryOptions<Name, Record>?) -> History<Name, Record>,
@@ -98,7 +100,8 @@ type Setup<Context, Event, Name, Data, Record = nil, Info = nil> = {
 - `Info` — the fixed data each state may hold in [`info`](/guide/states#info). Left out or `nil` when no state has it.
 
 [`history`](/guide/history#history) is listed on the History page, [`group`](/guide/groups#group) on the Groups
-page, and [`parallel`](/guide/parallel#parallel) on the Parallel regions page.
+page, [`parallel`](/guide/parallel#parallel) on the Parallel regions page, and [`actor`](/guide/actors#actor) and
+[`send`](/guide/actors#send) on the Actors page.
 
 
 ## state <Badge type="tip" text="Added in 0.1.0" />
