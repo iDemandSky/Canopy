@@ -1,4 +1,5 @@
 const Bench = require("../bench/Bench")
+const Canopy = require("../support/Canopy")
 const Lest = require("@Lest")
 
 local describe, it = Lest.describe, Lest.it
@@ -109,6 +110,22 @@ describe(
 						)
 					end
 				)
+
+				measureMemory(
+					"flat actor",
+					function()
+						return Bench.S.actor(trees.flat, {})
+					end
+				)
+
+				-- The actors stay in the registry until stopped, so they are stopped before the graveyard lets them go.
+				for _, made in graveyard do
+					for _, value in made do
+						if Canopy.isActor(value) then
+							value:stop()
+						end
+					end
+				end
 
 				table.clear(graveyard)
 			end

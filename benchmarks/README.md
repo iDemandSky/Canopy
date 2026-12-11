@@ -11,7 +11,10 @@ The suites run in Roblox Studio (Lest's `studio` backend), so a recording can on
 - `tests/bench/`: the time of one call, over 1000 machines per round. Each measurement runs 21 rounds, throws the first
   away, and records the median and the fastest round. It covers making machines, `process` (idle, waiting on a
   duration, polling `onProcess`, a time-up move), `send` (ignored, a move, a move handled three levels up, a move into
-  a state with memory), `goTo` (with and without hooks), the queries, and the history.
+  a state with memory), `goTo` (with and without hooks), the queries, and the history. The actor measurements cover
+  making actors, sending to a mailbox, `Canopy.step` (handling the mail, every actor waiting, every actor due), and
+  `Canopy.query`. A call that covers every actor at once, such as a step or a query, is timed once per round and
+  reported per actor.
 - `tests/memory/`: the bytes one freshly made machine takes. Roblox cannot force a collection, so a reading waits until
   memory stops falling. Only fresh machines are measured, because the garbage a move leaves is collected at an unknown
   time and would land in another reading.
